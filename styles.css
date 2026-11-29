@@ -107,6 +107,10 @@ h2{font-size:20px;margin:0}
 .chart{width:100%;height:auto;background:var(--card2);border-radius:12px;margin:8px 0}
 .chart .ax{stroke:var(--line)}.chart .ln{fill:none;stroke:var(--ac);stroke-width:2.5;stroke-linejoin:round}
 .chart .dt{fill:var(--ac)}.chart .tx{fill:var(--mu);font-size:11px}
+.chart .bn{fill:var(--ac);opacity:.45}.chart .bb{fill:var(--ac)}.chart .tv{fill:var(--tx,#fff);font-weight:700}
+.chips.seg{margin:4px 0 2px}.chips.seg .chip{padding:6px 11px;font-size:13px}
+.spark{width:72px;height:26px;flex:none;margin-left:8px}.spark rect{fill:var(--ac);opacity:.45}.spark rect.bl{opacity:1}
+.li.prog .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;line-height:1.25}.li.prog .pv{min-width:52px;text-align:right;margin-left:8px}
 .bars{display:flex;align-items:flex-end;gap:6px;height:80px;margin-top:10px}
 .bc{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px}
 .bc .b{width:100%;background:var(--ac);border-radius:5px 5px 2px 2px;min-height:3px;opacity:.85}

@@ -7,7 +7,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const KEY = 'mtt-v1';
 const IMG = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
-const VERSION = 'v3.6';
+const VERSION = 'v3.7';
 
 /* ---------- Langue ---------- */
 let lang = 'fr';
@@ -259,6 +259,54 @@ function chart(pts, unit) {
   <polyline points="${d}" class="ln"/>${pts.map((q, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(q.v).toFixed(1)}" r="3" class="dt"/>`).join('')}
   <text x="${p}" y="16" class="tx">max ${fmtN(mx)} ${unit} · min ${fmtN(mn)}</text><text x="${W - p}" y="${H - 6}" text-anchor="end" class="tx">${pts.length} ${T('valeurs', 'values')}</text></svg>`;
 }
+const fmtShort = t => new Date(t).toLocaleDateString(loc(), { day: 'numeric', month: 'short', year: '2-digit' });
+// Base des barres : sous la valeur min pour que la progression reste visible
+const barBase = vs => { const mn = Math.min(...vs), mx = Math.max(...vs); return mx === mn ? 0 : Math.max(0, mn - (mx - mn) * 0.35); };
+// Graphique en barres (une barre par séance, 30 dernières au plus ; la meilleure en surbrillance)
+function barChart(all, unit) {
+  if (!all.length) return `<p class="muted small">${T('Pas encore de données.', 'No data yet.')}</p>`;
+  const pts = all.slice(-30), W = 320, H = 150, pl = 8, pr = 8, top = 26, bot = 22, vs = pts.map(q => q.v);
+  const mx = Math.max(...vs), base = barBase(vs), n = pts.length, slot = (W - pl - pr) / n, bw = Math.max(3, Math.min(26, slot * 0.7));
+  const h = v => (H - top - bot) * (v - base) / ((mx - base) || 1) + 2;
+  const best = vs.lastIndexOf(mx), last = pts[n - 1];
+  const bars = pts.map((q, i) => { const x = pl + slot * i + (slot - bw) / 2, hh = h(q.v);
+    return `<rect x="${x.toFixed(1)}" y="${(H - bot - hh).toFixed(1)}" width="${bw.toFixed(1)}" height="${hh.toFixed(1)}" rx="2" class="${i === best ? 'bb' : 'bn'}"/>`; }).join('');
+  const lx = Math.min(W - pr, Math.max(pl, pl + slot * (n - 1) + slot / 2));
+  return `<svg viewBox="0 0 ${W} ${H}" class="chart bars2"><line x1="${pl}" x2="${W - pr}" y1="${H - bot}" y2="${H - bot}" class="ax"/>${bars}
+  <text x="${pl}" y="16" class="tx">🏆 ${fmtN(mx)} ${unit}</text><text x="${W - pr}" y="16" text-anchor="end" class="tx">${T('Dernière', 'Last')} : <tspan class="tv">${fmtN(last.v)}</tspan></text>
+  <text x="${pl}" y="${H - 6}" class="tx">${fmtShort(pts[0].t)}</text><text x="${W - pr}" y="${H - 6}" text-anchor="end" class="tx">${n > 1 ? fmtShort(last.t) : ''}</text></svg>
+  ${all.length > 30 ? `<div class="muted small" style="margin-top:-4px">${T('30 dernières séances sur', 'Last 30 workouts of')} ${all.length}</div>` : ''}`;
+}
+// Mini-barres pour la liste de progression
+function miniBars(vs) {
+  vs = vs.slice(-12); const W = 72, H = 26, n = vs.length, mx = Math.max(...vs), base = barBase(vs), slot = W / Math.max(n, 1), bw = Math.max(2, slot * 0.68);
+  return `<svg viewBox="0 0 ${W} ${H}" class="spark">${vs.map((v, i) => { const hh = (H - 3) * (v - base) / ((mx - base) || 1) + 3;
+    return `<rect x="${(slot * i + (slot - bw) / 2).toFixed(1)}" y="${(H - hh).toFixed(1)}" width="${bw.toFixed(1)}" height="${hh.toFixed(1)}" rx="1" class="${i === n - 1 ? 'bl' : ''}"/>`; }).join('')}</svg>`;
+}
+// Séances d'un exercice, dans l'ordre chronologique
+function exHistory(id) { const h = []; for (const w of S.workouts) for (const it of w.items) if (it.exId === id) h.push({ t: w.start, it }); return h.sort((a, b) => a.t - b.t); }
+// Courbes disponibles pour un exercice : [clé, titre, libellé court, unité, points]
+function exSeries(e, hist) {
+  const mk = f => hist.map(h => ({ t: h.t, v: f(work(h.it.sets).filter(s => s.done !== false)) })).filter(q => q.v > 0);
+  const best = (ss, f) => Math.max(0, ...ss.map(f)), u = S.settings.unit;
+  return e.type === 'dt'
+    ? [['dist', T('Distance max par séance', 'Max distance per workout'), 'Distance', 'km', mk(ss => best(ss, s => num(s.a)))],
+       ['time', T('Durée totale par séance', 'Total time per workout'), T('Durée', 'Time'), 'min', mk(ss => ss.reduce((a, s) => a + num(s.b), 0))]]
+    : [['1rm', T('Meilleur 1RM estimé par séance', 'Best estimated 1RM per workout'), '1RM', u, mk(ss => best(ss, s => metric(e, s)))],
+       ['max', T('Charge max par séance', 'Heaviest weight per workout'), T('Charge max', 'Max weight'), u, mk(ss => best(ss, s => num(s.a)))],
+       ['vol', T('Volume par séance (charge × reps)', 'Volume per workout (weight × reps)'), 'Volume', u, mk(ss => ss.reduce((a, s) => a + num(s.a) * num(s.b), 0))],
+       ['reps', T('Meilleure série en répétitions', 'Most reps in a set'), 'Reps', 'reps', mk(ss => best(ss, s => num(s.b)))]];
+}
+// Progrès : tous les exercices de l'historique, les plus récents d'abord
+function progList() {
+  const rows = allEx().map(e => { const h = exHistory(e.id); if (!h.length) return null; const pts = exSeries(e, h)[0][4]; return pts.length ? { e, pts, last: h[h.length - 1].t } : null; })
+    .filter(Boolean).sort((a, b) => b.last - a.last);
+  if (!rows.length) return '';
+  return `<div class="sec"><h2>📊 ${T('Progression par exercice', 'Progress by exercise')}</h2></div>
+  <div class="muted small">${T('1RM estimé (ou distance) à chaque séance. Touche un exercice pour le détail.', 'Est. 1RM (or distance) each workout. Tap an exercise for details.')}</div>
+  <div class="card" style="padding:4px 14px">${rows.map(({ e, pts }) => { const f = pts[0].v, l = pts[pts.length - 1].v, pc = f ? Math.round((l - f) / f * 100) : 0;
+    return `<button class="li prog" data-act="exInfo" data-id="${e.id}">${thumb(e)}<span class="nm">${esc(exName(e))}<br><span class="muted small">${pts.length} ${T('séance(s)', 'workout(s)')}</span></span>${miniBars(pts.map(q => q.v))}<span class="small pv"><b>${fmtN(l)}</b>${pts.length > 1 && pc ? `<br><span style="color:var(--${pc > 0 ? 'ok' : 'danger'})">${pc > 0 ? '+' : ''}${pc}%</span>` : ''}</span></button>`; }).join('')}</div>`;
+}
 function muscleCounts(days = 7) {
   const from = Date.now() - days * 864e5, c = {};
   for (const w of S.workouts) if (w.start >= from) for (const it of w.items) { const k = ex(it.exId).cat; if (MUSCLES.includes(k)) c[k] = (c[k] || 0) + work(it.sets).length; }
@@ -398,6 +446,7 @@ function vStats() {
   <div class="sec"><h2>🏆 ${T('Records', 'Records')}</h2></div>
   ${recs.length ? `<div class="card" style="padding:4px 14px">${recs.map(({ e, r1, r5 }) => `<button class="li" data-act="exInfo" data-id="${e.id}">${thumb(e)}<span class="nm">${esc(exName(e))}</span><span class="small muted" style="text-align:right">1RM ≈ ${fmtN(r1)}${r5 ? `<br>5RM ${fmtN(r5)}` : ''}</span></button>`).join('')}</div>`
     : `<p class="muted small">${T('Tes records apparaîtront après tes premières séances.', 'Your records appear after your first workouts.')}</p>`}
+  ${progList()}
   <div class="sec"><h2>📏 ${T('Mensurations', 'Measurements')}</h2></div>
   <div class="card" style="padding:4px 14px">${METRICS.map(([k]) => { const m = metricInfo(k), arr = S.body[k] || [], last = arr[arr.length - 1], prev = arr[arr.length - 2], dlt = last && prev ? last.v - prev.v : 0;
     return `<button class="li" data-act="bodyOpen" data-k="${k}"><span class="nm" style="margin-left:0">${m.name}</span><span class="small">${last ? `<b>${fmtN(last.v)} ${m.unit}</b>${dlt ? ` <span class="${dlt > 0 ? 'pos' : 'neg'}">${dlt > 0 ? '+' : ''}${fmtN(dlt)}</span>` : ''}` : '<span class="muted">—</span>'}</span></button>`; }).join('')}</div>
@@ -477,7 +526,7 @@ async function loadInstr(img) {
 function exInfo(id) {
   const e = ex(id), hist = [], o = exOpt(id);
   for (const w of S.workouts) { const it = w.items.find(x => x.exId === id); if (it) hist.push({ w, it }); }
-  const pts = hist.map(h => ({ t: h.w.start, v: Math.max(0, ...work(h.it.sets).map(s => metric(e, s))) })).filter(q => q.v > 0);
+  const series = exSeries(e, exHistory(id));
   const allSets = hist.flatMap(h => h.it.sets), ws = work(allSets), u = S.settings.unit;
   const stats = e.type === 'dt'
     ? [[T('Séances', 'Workouts'), hist.length], [T('Distance max', 'Max distance'), fmtN(Math.max(0, ...ws.map(s => num(s.a)))) + ' km'], ['Total km', fmtN(ws.reduce((a, s) => a + num(s.a), 0))]]
@@ -488,8 +537,9 @@ function exInfo(id) {
   ${o.note ? `<div class="note">📝 ${esc(o.note)}</div>` : ''}
   <div class="stats">${stats.map(([k, v]) => `<div class="stat"><b>${v}</b><span>${k}</span></div>`).join('')}</div>
   ${recs ? `<div class="muted small">${T('Records : charge max réussie pour au moins N répétitions', 'Records: heaviest weight lifted for at least N reps')}</div>${recs}` : ''}
-  <div class="muted small">${e.type === 'dt' ? T('Distance max par séance', 'Max distance per workout') : T('Meilleur 1RM estimé par séance', 'Best estimated 1RM per workout')}</div>
-  ${chart(pts, e.type === 'dt' ? 'km' : u)}
+  <div class="sec" style="margin-top:14px"><h2>📊 ${T('Progression', 'Progress')}</h2></div>
+  <div class="chips seg">${series.map(([k, , lb], i) => `<button class="chip ${i ? '' : 'on'}" data-act="exChart" data-k="${k}">${lb}</button>`).join('')}</div>
+  ${series.map(([k, title, , unit, pts], i) => `<div class="exch" data-k="${k}" ${i ? 'hidden' : ''}><div class="muted small">${title}</div>${barChart(pts, unit)}</div>`).join('')}
   <div id="instr"></div>
   <div class="sec" style="margin-top:14px"><h2>${T('Historique', 'History')}</h2></div>
   ${hist.length ? hist.slice(-15).reverse().map(h => `<div class="card" style="background:var(--card2)"><div class="muted small" style="margin:0 0 4px">${fmtDate(h.w.start)}</div>
@@ -741,6 +791,7 @@ const A = {
   photoDel: d => { if (!confirm(T('Supprimer cette photo ?', 'Delete this photo?'))) return; photoDel(d.id).then(() => { closeSheet(); loadPhotos(); }); },
 
   exInfo: d => exInfo(d.id),
+  exChart: d => { document.querySelectorAll('#sheet .seg .chip').forEach(b => b.classList.toggle('on', b.dataset.k === d.k)); document.querySelectorAll('#sheet .exch').forEach(c => c.hidden = c.dataset.k !== d.k); },
   pick: d => { const cb = pickCb; pickCb = null; closeSheet(); if (cb) cb(d.id); },
   newEx: d => exForm(null, d.pick ? pickCb : null),
   exEdit: d => exForm(d.id, null),

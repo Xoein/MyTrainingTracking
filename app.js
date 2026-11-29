@@ -198,6 +198,14 @@ function defaultName() { const h = new Date().getHours(); return h < 12 ? T('Ent
 function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2200); }
 const setLabel = (e, s) => e.type === 'dt' ? `${fmtN(num(s.a))} km · ${fmtN(num(s.b))} min` : `${fmtN(num(s.a))} ${S.settings.unit} × ${fmtN(num(s.b))}`;
 function bestSetLabel(e, sets) { let b = null, bm = -1; for (const s of sets) { const m = metric(e, s) || num(s.b); if (m > bm) { bm = m; b = s; } } return b ? setLabel(e, b) : ''; }
+/* Durée estimée d'un modèle : ~45 s d'effort par série + repos (réglage, 90 s si désactivé) + ~1 min de mise en place par exercice, arrondi à 5 min */
+function tplMinutes(t) {
+  const rest = S.settings.rest || 90;
+  const sets = t.items.reduce((n, i) => n + i.sets, 0);
+  const sec = sets * (45 + rest) + t.items.length * 60;
+  return Math.max(5, Math.round(sec / 300) * 5);
+}
+const tplDurLabel = t => `⏱ ≈ ${fmtDur(tplMinutes(t) * 60000)} · ${t.items.reduce((n, i) => n + i.sets, 0)} ${T('séries', 'sets')}`;
 const thumb = e => e.img ? `<img class="th" loading="lazy" src="${IMG}${e.img}/0.jpg" alt="">` : `<span class="th ph">${esc(exName(e).charAt(0).toUpperCase())}</span>`;
 
 /* ---------- Son ---------- */
@@ -271,6 +279,7 @@ function vHome() {
   <div class="sec"><h2>${T('Mes modèles', 'My templates')}</h2><button class="link" data-act="newTpl">+ ${T('Modèle', 'Template')}</button></div>
   ${S.templates.length ? S.templates.map(t => `<div class="card" data-act="tplOpen" data-id="${t.id}">
     <div class="row"><b>${esc(t.name)}</b><button class="icon" data-act="tplEdit" data-id="${t.id}">✎</button></div>
+    ${t.items.length ? `<div class="dur">${tplDurLabel(t)}</div>` : ''}
     <div class="muted small">${t.items.map(i => `${i.sets} × ${esc(exName(ex(i.exId)))}`).join('<br>') || T('Vide', 'Empty')}</div></div>`).join('')
     : `<p class="empty">${T('Aucun modèle pour l’instant.', 'No templates yet.')}</p>`}`;
 }
@@ -361,7 +370,7 @@ function vSettings() {
   </div>
   <div class="card small muted">${S.workouts.length} ${T('séance(s)', 'workout(s)')} · ${allEx().length} ${T('exercices', 'exercises')} · ${S.templates.length} ${T('modèle(s)', 'template(s)')}</div>
   <button class="btn danger block" data-act="reset">${T('Tout effacer', 'Erase everything')}</button>
-  <p class="muted small" style="text-align:center">MyTrainingTracking · v2.1<br>${T('Images d’exercices', 'Exercise images')} : free-exercise-db (${T('domaine public', 'public domain')})</p>`;
+  <p class="muted small" style="text-align:center">MyTrainingTracking · v2.2<br>${T('Images d’exercices', 'Exercise images')} : free-exercise-db (${T('domaine public', 'public domain')})</p>`;
 }
 
 /* ---------- Feuilles spécifiques ---------- */
@@ -459,7 +468,7 @@ const A = {
   tplEdit: d => { const t = S.templates.find(x => x.id === d.id); tplDraft = JSON.parse(JSON.stringify(t)); tplEditor(); },
   tplOpen: d => {
     const t = S.templates.find(x => x.id === d.id);
-    openSheet(sheetHead(esc(t.name)) + t.items.map(i => `<div class="li">${thumb(ex(i.exId))}<span class="nm">${esc(exName(ex(i.exId)))}</span><span class="muted">${i.sets} ${T('série(s)', 'set(s)')}</span></div>`).join('') +
+    openSheet(sheetHead(esc(t.name)) + `<div class="dur">${tplDurLabel(t)}</div><div class="muted small">${T(`Estimation avec ${fmtClock(S.settings.rest || 90)} de repos entre les séries.`, `Estimate with ${fmtClock(S.settings.rest || 90)} rest between sets.`)}</div>` + t.items.map(i => `<div class="li">${thumb(ex(i.exId))}<span class="nm">${esc(exName(ex(i.exId)))}</span><span class="muted">${i.sets} ${T('série(s)', 'set(s)')}</span></div>`).join('') +
       `<button class="btn primary block" data-act="tplStart" data-id="${t.id}">${T('Démarrer l’entraînement', 'Start workout')}</button><button class="btn ghost block" data-act="tplEdit" data-id="${t.id}">${T('Modifier', 'Edit')}</button>`);
   },
   tplStart: d => { const t = S.templates.find(x => x.id === d.id); startWorkout(t.name, t.items); },

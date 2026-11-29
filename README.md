@@ -9,9 +9,14 @@ PWA personnelle de suivi de musculation (iPhone). Aucune dépendance, aucun serv
 - Historique avec durée, volume, meilleure série, graphique séances/semaine
 - Fiche exercice : 1RM estimé (Epley), charge max, courbe de progression, historique
 - Détection des nouveaux records en fin de séance
-- ~45 exercices en français + exercices personnalisés
+- 124 exercices (FR/EN) avec animation (2 images) et instructions + exercices personnalisés
+- Modèles fournis : Push / Pull / Legs, Haut / Bas du corps, Corps complet
+- Langue : français ou anglais (Réglages)
+- Code PIN à 4 chiffres (à l'ouverture, après 1 min en arrière-plan, avant import / effacement / suppression de séance)
 - Export / import JSON (sauvegarde vers Fichiers / iCloud Drive)
-- Fonctionne hors ligne (service worker)
+- Fonctionne hors ligne (service worker ; les images sont mises en cache après la 1re consultation)
+
+Images et instructions d'exercices : [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (domaine public, Unlicense).
 
 ## Mise en ligne sur GitHub Pages
 1. Sur github.com, crée un dépôt **public** nommé `MyTrainingTracking`.

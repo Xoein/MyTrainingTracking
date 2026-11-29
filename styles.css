@@ -86,4 +86,29 @@ h2{font-size:20px;margin:0}
 .hset .n{color:var(--mu);width:18px}
 .pr{color:#ffc542}
 .toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 14px);transform:translateX(-50%);background:#2d333f;color:#fff;padding:10px 16px;border-radius:12px;z-index:50;font-weight:600;box-shadow:0 8px 30px rgba(0,0,0,.4);animation:up .2s}
+.th{width:42px;height:42px;border-radius:10px;object-fit:cover;background:#fff;flex:none;display:inline-flex;align-items:center;justify-content:center}
+.th.ph{background:var(--card2);color:var(--ac);font-weight:800}
+.li .nm{flex:1;margin:0 10px;text-align:left}
+.exh{display:flex;align-items:center;gap:10px;text-align:left;flex:1;min-width:0}
+.anim{position:relative;border-radius:14px;overflow:hidden;background:#fff;margin:4px 0 10px;aspect-ratio:3/2}
+.anim img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.anim .f2{animation:flip 1.8s infinite}
+@keyframes flip{0%,40%{opacity:0}50%,90%{opacity:1}100%{opacity:0}}
+.instr{margin:6px 0 0;padding-left:20px;font-size:14px;line-height:1.5;color:#c9cfda}
+.instr li{margin-bottom:6px}
+#lock{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#lock[hidden]{display:none}
+.lk{display:flex;flex-direction:column;align-items:center;gap:18px;width:100%;max-width:320px}
+.lk-logo{width:72px;height:72px;border-radius:18px}
+#lkMsg{font-size:17px;font-weight:600;text-align:center;min-height:24px}
+#lkMsg.bad{color:var(--danger)}
+#lkDots{display:flex;gap:16px}
+#lkDots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--mu)}
+#lkDots i.on{background:var(--tx);border-color:var(--tx)}
+#lkDots.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+.pad{display:grid;grid-template-columns:repeat(3,76px);gap:16px 22px;margin-top:8px}
+.pad button{width:76px;height:76px;border-radius:50%;background:var(--card2);font-size:28px;font-weight:500}
+.pad button:active{background:var(--ac)}
+.pad .del{background:none;font-size:24px}
 .month{font-size:13px;font-weight:700;color:var(--mu);text-transform:uppercase;margin:20px 0 -4px}

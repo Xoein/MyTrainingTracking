@@ -18,12 +18,26 @@
 <main id="main"></main>
 <div id="restBar" hidden></div>
 <nav id="tabs">
-  <button data-tab="home"><svg viewBox="0 0 24 24"><path d="M3 10h2v4H3zM6 7h2v10H6zM16 7h2v10h-2zM19 10h2v4h-2zM8 11h8v2H8z"/></svg><span>Entraîner</span></button>
-  <button data-tab="history"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9h-2a7 7 0 1 1-2.05-4.95L14 10h7V3l-2.64 2.64A8.96 8.96 0 0 0 12 3zm-1 5v5l4.25 2.52.77-1.28L12.5 12.2V8z"/></svg><span>Historique</span></button>
-  <button data-tab="exercises"><svg viewBox="0 0 24 24"><path d="M4 5h16v2H4zm0 6h16v2H4zm0 6h10v2H4z"/></svg><span>Exercices</span></button>
-  <button data-tab="settings"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.4-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.3 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.4 2.5-1a7.4 7.4 0 0 0 1.7 1l.3 2.7h4l.3-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg><span>Réglages</span></button>
+  <button data-tab="home"><svg viewBox="0 0 24 24"><path d="M3 10h2v4H3zM6 7h2v10H6zM16 7h2v10h-2zM19 10h2v4h-2zM8 11h8v2H8z"/></svg><span id="tab-home"></span></button>
+  <button data-tab="history"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9h-2a7 7 0 1 1-2.05-4.95L14 10h7V3l-2.64 2.64A8.96 8.96 0 0 0 12 3zm-1 5v5l4.25 2.52.77-1.28L12.5 12.2V8z"/></svg><span id="tab-history"></span></button>
+  <button data-tab="exercises"><svg viewBox="0 0 24 24"><path d="M4 5h16v2H4zm0 6h16v2H4zm0 6h10v2H4z"/></svg><span id="tab-exercises"></span></button>
+  <button data-tab="settings"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.4-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.3 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.4 2.5-1a7.4 7.4 0 0 0 1.7 1l.3 2.7h4l.3-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg><span id="tab-settings"></span></button>
 </nav>
 <div id="sheetWrap" hidden><div id="sheetBg" data-act="closeSheet"></div><div id="sheet"></div></div>
+<div id="lock" hidden>
+  <div class="lk">
+    <img src="icons/icon-192.png" alt="" class="lk-logo">
+    <div id="lkMsg"></div>
+    <div id="lkDots"></div>
+    <div class="pad">
+      <button data-act="pinKey" data-k="1">1</button><button data-act="pinKey" data-k="2">2</button><button data-act="pinKey" data-k="3">3</button>
+      <button data-act="pinKey" data-k="4">4</button><button data-act="pinKey" data-k="5">5</button><button data-act="pinKey" data-k="6">6</button>
+      <button data-act="pinKey" data-k="7">7</button><button data-act="pinKey" data-k="8">8</button><button data-act="pinKey" data-k="9">9</button>
+      <span></span><button data-act="pinKey" data-k="0">0</button><button data-act="pinKey" data-k="del" class="del">⌫</button>
+    </div>
+    <button id="lkCancel" class="link" data-act="lockCancel"></button>
+  </div>
+</div>
 <input type="file" id="importFile" accept="application/json,.json" hidden>
 <script src="app.js"></script>
 </body>

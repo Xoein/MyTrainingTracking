@@ -7,7 +7,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const KEY = 'mtt-v1';
 const IMG = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
-const VERSION = 'v3.8';
+const VERSION = 'v3.9';
 
 /* ---------- Langue ---------- */
 let lang = 'fr';
@@ -262,26 +262,56 @@ function chart(pts, unit) {
 const fmtShort = t => new Date(t).toLocaleDateString(loc(), { day: 'numeric', month: 'short', year: '2-digit' });
 // Base des barres : sous la valeur min pour que la progression reste visible
 const barBase = vs => { const mn = Math.min(...vs), mx = Math.max(...vs); return mx === mn ? 0 : Math.max(0, mn - (mx - mn) * 0.35); };
-// Graphique en barres (une barre par séance, 30 dernières au plus ; la meilleure en surbrillance)
+// Écart signé : +2,5 / −1 / ±0
+const fmtD = d => (d > 0.05 ? '+' : d < -0.05 ? '−' : '±') + fmtN(Math.abs(d));
+const pctOf = (a, b) => b ? Math.round((a - b) / b * 100) : 0;
+// Classe de chaque barre : 'pr' nouveau record, 'up' progrès ou égal, 'dn' en baisse, 'st' première séance
+const barKinds = vs => vs.map((v, i) => i === 0 ? 'st' : v > Math.max(...vs.slice(0, i)) + 1e-9 ? 'pr' : v >= vs[i - 1] - 1e-9 ? 'up' : 'dn');
+// En-tête de progression : valeur actuelle + écarts depuis le début et depuis la séance précédente
+function progHead(all, unit) {
+  const n = all.length, last = all[n - 1].v;
+  if (n < 2) return `<div class="phd"><div><b class="pbig">${fmtN(last)}</b> ${unit}</div><div class="muted small">${T('Première séance enregistrée : ta progression s’affichera dès la prochaine.', 'First workout logged: your progress shows from the next one.')}</div></div>`;
+  const first = all[0].v, prev = all[n - 2].v, dT = last - first, dP = last - prev, pc = pctOf(last, first);
+  const pill = (d, txt) => `<span class="pill ${d > 0.05 ? 'pos2' : d < -0.05 ? 'neg2' : ''}">${d > 0.05 ? '▲' : d < -0.05 ? '▼' : '='} ${txt}</span>`;
+  return `<div class="phd"><div><b class="pbig">${fmtN(last)}</b> ${unit} <span class="muted small">· ${T('dernière séance', 'last workout')}</span></div>
+  <div class="pills">${pill(dT, `${fmtD(dT)} ${unit}${pc ? ` (${pc > 0 ? '+' : ''}${pc} %)` : ''} ${T('depuis le début', 'since start')}`)}${pill(dP, `${fmtD(dP)} ${unit} ${T('vs séance précédente', 'vs previous')}`)}</div></div>`;
+}
+// Graphique en barres : une barre par séance (30 dernières au plus), ligne pointillée = point de départ,
+// vert = nouveau record, bleu = progrès ou égal, gris = en baisse
 function barChart(all, unit) {
   if (!all.length) return `<p class="muted small">${T('Pas encore de données.', 'No data yet.')}</p>`;
-  const pts = all.slice(-30), W = 320, H = 150, pl = 8, pr = 8, top = 26, bot = 22, vs = pts.map(q => q.v);
-  const mx = Math.max(...vs), base = barBase(vs), n = pts.length, slot = (W - pl - pr) / n, bw = Math.max(3, Math.min(26, slot * 0.7));
-  const h = v => (H - top - bot) * (v - base) / ((mx - base) || 1) + 2;
-  const best = vs.lastIndexOf(mx), last = pts[n - 1];
-  const bars = pts.map((q, i) => { const x = pl + slot * i + (slot - bw) / 2, hh = h(q.v);
-    return `<rect x="${x.toFixed(1)}" y="${(H - bot - hh).toFixed(1)}" width="${bw.toFixed(1)}" height="${hh.toFixed(1)}" rx="2" class="${i === best ? 'bb' : 'bn'}"/>`; }).join('');
-  const lx = Math.min(W - pr, Math.max(pl, pl + slot * (n - 1) + slot / 2));
-  return `<svg viewBox="0 0 ${W} ${H}" class="chart bars2"><line x1="${pl}" x2="${W - pr}" y1="${H - bot}" y2="${H - bot}" class="ax"/>${bars}
-  <text x="${pl}" y="16" class="tx">🏆 ${fmtN(mx)} ${unit}</text><text x="${W - pr}" y="16" text-anchor="end" class="tx">${T('Dernière', 'Last')} : <tspan class="tv">${fmtN(last.v)}</tspan></text>
-  <text x="${pl}" y="${H - 6}" class="tx">${fmtShort(pts[0].t)}</text><text x="${W - pr}" y="${H - 6}" text-anchor="end" class="tx">${n > 1 ? fmtShort(last.t) : ''}</text></svg>
-  ${all.length > 30 ? `<div class="muted small" style="margin-top:-4px">${T('30 dernières séances sur', 'Last 30 workouts of')} ${all.length}</div>` : ''}`;
+  const pts = all.slice(-30), W = 320, H = 160, pl = 6, pr = 6, top = 22, bot = 20, vs = pts.map(q => q.v), kinds = barKinds(all.map(q => q.v)).slice(-pts.length);
+  const mx = Math.max(...vs), base = barBase(vs), n = pts.length, slot = (W - pl - pr) / n, bw = Math.max(3, Math.min(30, slot * 0.72));
+  const y = v => H - bot - ((H - top - bot) * (v - base) / ((mx - base) || 1) + 3);
+  const best = vs.lastIndexOf(mx), showAll = n <= 8;
+  const bars = pts.map((q, i) => { const x = pl + slot * i + (slot - bw) / 2, yy = y(q.v), cx = x + bw / 2;
+    const lab = showAll || i === n - 1 || i === best ? `<text x="${cx.toFixed(1)}" y="${(yy - 5).toFixed(1)}" text-anchor="middle" class="bv ${i === n - 1 ? 'bvl' : ''}">${fmtN(q.v)}</text>` : '';
+    return `<rect x="${x.toFixed(1)}" y="${yy.toFixed(1)}" width="${bw.toFixed(1)}" height="${(H - bot - yy).toFixed(1)}" rx="3" class="b-${kinds[i]}"/>${lab}`; }).join('');
+  const y0 = y(all[0].v);
+  return `${progHead(all, unit)}<svg viewBox="0 0 ${W} ${H}" class="chart bars2"><line x1="${pl}" x2="${W - pr}" y1="${H - bot}" y2="${H - bot}" class="ax"/>${bars}
+  ${n > 1 ? `<line x1="${pl}" x2="${W - pr}" y1="${y0.toFixed(1)}" y2="${y0.toFixed(1)}" class="start"/>` : ''}
+  <text x="${pl}" y="${H - 5}" class="tx">${fmtShort(pts[0].t)}</text><text x="${W - pr}" y="${H - 5}" text-anchor="end" class="tx">${n > 1 ? fmtShort(pts[n - 1].t) : ''}</text></svg>
+  <div class="legend"><span><i class="b-pr"></i>${T('Record', 'Record')}</span><span><i class="b-up"></i>${T('Progrès / égal', 'Up / same')}</span><span><i class="b-dn"></i>${T('En baisse', 'Down')}</span>${n > 1 ? `<span><i class="lstart"></i>${T('Départ', 'Start')}</span>` : ''}</div>
+  ${all.length > 30 ? `<div class="muted small">${T('30 dernières séances sur', 'Last 30 workouts of')} ${all.length}</div>` : ''}`;
 }
-// Mini-barres pour la liste de progression
-function miniBars(vs) {
-  vs = vs.slice(-12); const W = 72, H = 26, n = vs.length, mx = Math.max(...vs), base = barBase(vs), slot = W / Math.max(n, 1), bw = Math.max(2, slot * 0.68);
+// Mini-barres (mêmes couleurs que le grand graphique)
+function miniBars(all) {
+  const vs = all.slice(-12), kinds = barKinds(all).slice(-vs.length), W = 72, H = 26, n = vs.length, mx = Math.max(...vs), base = barBase(vs), slot = Math.min(W / Math.max(n, 1), 10), bw = Math.max(2, slot * 0.68), x0 = W - slot * n;
   return `<svg viewBox="0 0 ${W} ${H}" class="spark">${vs.map((v, i) => { const hh = (H - 3) * (v - base) / ((mx - base) || 1) + 3;
-    return `<rect x="${(slot * i + (slot - bw) / 2).toFixed(1)}" y="${(H - hh).toFixed(1)}" width="${bw.toFixed(1)}" height="${hh.toFixed(1)}" rx="1" class="${i === n - 1 ? 'bl' : ''}"/>`; }).join('')}</svg>`;
+    return `<rect x="${(x0 + slot * i + (slot - bw) / 2).toFixed(1)}" y="${(H - hh).toFixed(1)}" width="${bw.toFixed(1)}" height="${hh.toFixed(1)}" rx="1" class="b-${kinds[i]}"/>`; }).join('')}</svg>`;
+}
+// Bilan de progression d'une séance : pour chaque exercice, aujourd'hui vs la dernière fois et vs le début
+function progRecap(w) {
+  const seen = new Set(), rows = [];
+  for (const it of w.items) {
+    if (seen.has(it.exId)) continue; seen.add(it.exId);
+    const e = ex(it.exId), [, , , unit, all] = exSeries(e, exHistory(it.exId).filter(h => h.t <= w.start))[0];
+    const k = all.findIndex(q => q.t === w.start); if (k < 0) continue;
+    const pts = all.slice(0, k + 1), v = pts[k].v, prev = k ? pts[k - 1].v : null, isPR = k > 0 && v > Math.max(...pts.slice(0, k).map(q => q.v)) + 1e-9;
+    rows.push(`<button class="li prog" data-act="exInfo" data-id="${e.id}">${thumb(e)}<span class="nm">${esc(exName(e))}<br><span class="small ${prev == null ? 'muted' : v > prev + 0.05 ? 'okc' : v < prev - 0.05 ? 'muted' : 'muted'}">${prev == null ? T('1re fois', 'First time')
+      : `${v > prev + 0.05 ? '▲' : v < prev - 0.05 ? '▼' : '='} ${fmtD(v - prev)} ${unit} ${T('vs dernière fois', 'vs last time')}`}</span></span>${miniBars(pts.map(q => q.v))}<span class="small pv"><b>${fmtN(v)}</b>${isPR ? '<br>🏆 PR' : k ? `<br><span class="muted">${pctOf(v, pts[0].v) > 0 ? '+' : ''}${pctOf(v, pts[0].v)} %</span>` : ''}</span></button>`);
+  }
+  return rows.length ? `<div class="sec" style="margin-top:14px"><h2>📈 ${T('Ta progression', 'Your progress')}</h2></div><div class="muted small">${T('1RM estimé (ou distance) de cette séance, comparé à la précédente. % = depuis ta 1re séance.', 'Est. 1RM (or distance) this workout vs the previous one. % = since your first workout.')}</div><div class="card" style="padding:4px 14px;background:var(--card2)">${rows.join('')}</div>` : '';
 }
 // Séances d'un exercice, dans l'ordre chronologique
 function exHistory(id) { const h = []; for (const w of S.workouts) for (const it of w.items) if (it.exId === id) h.push({ t: w.start, it }); return h.sort((a, b) => a.t - b.t); }
@@ -303,9 +333,9 @@ function progList() {
     .filter(Boolean).sort((a, b) => b.last - a.last);
   if (!rows.length) return '';
   return `<div class="sec"><h2>📊 ${T('Progression par exercice', 'Progress by exercise')}</h2></div>
-  <div class="muted small">${T('1RM estimé (ou distance) à chaque séance. Touche un exercice pour le détail.', 'Est. 1RM (or distance) each workout. Tap an exercise for details.')}</div>
+  <div class="muted small">${T('1RM estimé (ou distance) à chaque séance · vert = record · % = depuis ta 1re séance. Touche un exercice pour le détail.', 'Est. 1RM (or distance) each workout · green = record · % = since your first workout. Tap an exercise for details.')}</div>
   <div class="card" style="padding:4px 14px">${rows.map(({ e, pts }) => { const f = pts[0].v, l = pts[pts.length - 1].v, pc = f ? Math.round((l - f) / f * 100) : 0;
-    return `<button class="li prog" data-act="exInfo" data-id="${e.id}">${thumb(e)}<span class="nm">${esc(exName(e))}<br><span class="muted small">${pts.length} ${T('séance(s)', 'workout(s)')}</span></span>${miniBars(pts.map(q => q.v))}<span class="small pv"><b>${fmtN(l)}</b>${pts.length > 1 && pc ? `<br><span style="color:var(--${pc > 0 ? 'ok' : 'danger'})">${pc > 0 ? '+' : ''}${pc}%</span>` : ''}</span></button>`; }).join('')}</div>`;
+    return `<button class="li prog" data-act="exInfo" data-id="${e.id}">${thumb(e)}<span class="nm">${esc(exName(e))}<br><span class="muted small">${pts.length} ${T('séance(s)', 'workout(s)')}</span></span>${miniBars(pts.map(q => q.v))}<span class="small pv"><b>${fmtN(l)}</b>${pts.length > 1 ? `<br><span class="${pc > 0 ? 'okc' : 'muted'}">${pc > 0 ? '▲ +' : pc < 0 ? '▼ ' : '= '}${pc} %</span>` : ''}</span></button>`; }).join('')}</div>`;
 }
 function muscleCounts(days = 7) {
   const from = Date.now() - days * 864e5, c = {};
@@ -550,13 +580,15 @@ function exInfo(id) {
   if (e.img) loadInstr(e.img);
 }
 
-function workoutSheet(w, title = '') {
-  const v = volume(w), sets = w.items.reduce((n, it) => n + work(it.sets).length, 0);
+function workoutSheet(w, title = '', recapFirst = false) {
+  const v = volume(w), sets = w.items.reduce((n, it) => n + work(it.sets).length, 0), recap = progRecap(w);
   return sheetHead(title || esc(w.name)) + `<div class="muted small">${fmtDate(w.start)}</div>
   <div class="stats"><div class="stat"><b>${fmtDur(w.end - w.start)}</b><span>${T('Durée', 'Duration')}</span></div><div class="stat"><b>${fmtK(v)}</b><span>Volume (${S.settings.unit})</span></div><div class="stat"><b>${sets}</b><span>${T('Séries', 'Sets')}</span></div></div>
+  ${recapFirst ? recap : ''}
   ${w.note ? `<div class="note">📝 ${esc(w.note)}</div>` : ''}
   ${w.items.map(it => { const e = ex(it.exId); return `<div class="card" style="background:var(--card2)"><b>${esc(exName(e))}</b>
-    ${it.sets.map((s, j) => `<div class="hset"><span class="n">${s.kind && s.kind !== 'n' ? kindLetter(s.kind) : workIdx(it, j) + 1}</span><span>${setLabel(e, s)}</span>${e.type === 'wr' && s.kind !== 'w' && metric(e, s) ? `<span class="muted">· 1RM ≈ ${fmtN(metric(e, s))}</span>` : ''}</div>`).join('')}</div>`; }).join('')}`;
+    ${it.sets.map((s, j) => `<div class="hset"><span class="n">${s.kind && s.kind !== 'n' ? kindLetter(s.kind) : workIdx(it, j) + 1}</span><span>${setLabel(e, s)}</span>${e.type === 'wr' && s.kind !== 'w' && metric(e, s) ? `<span class="muted">· 1RM ≈ ${fmtN(metric(e, s))}</span>` : ''}</div>`).join('')}</div>`; }).join('')}
+  ${recapFirst ? '' : recap}`;
 }
 
 function tplEditor() {
@@ -763,7 +795,7 @@ const A = {
     if (S.program && w.prog != null && w.prog === S.program.idx) S.program.idx = (S.program.idx + 1) % S.program.days.length;
     S.active = null; save();
     tab = 'history'; render(); scrollTo(0, 0);
-    openSheet(workoutSheet(done, T('Bravo ! 💪', 'Well done! 💪')) + (prs.length ? `<div class="card pr" style="background:var(--card2)"><b>🏆 ${T('Nouveaux records', 'New records')}</b>${prs.map(it => `<div>${esc(exName(ex(it.exId)))}</div>`).join('')}</div>` : ''));
+    openSheet(workoutSheet(done, prs.length ? T(`Bravo ! 🏆 ${prs.length} record(s)`, `Well done! 🏆 ${prs.length} record(s)`) : T('Bravo ! 💪', 'Well done! 💪'), true));
   },
   restAdj: d => { if (!S.active) return; S.active.restEnd += +d.d * 1000; S.active.restTotal = Math.max(1, S.active.restTotal + +d.d); save(); tick(); },
   restSkip: () => { if (S.active) { S.active.restEnd = 0; save(); } tick(); },

@@ -125,7 +125,11 @@ const BX = [
   ['Rowing assis (machine)', 'Seated Row (Machine)', 'back', 'Leverage_Iso_Row'],
   ['Développé incliné (machine)', 'Incline Chest Press (Machine)', 'chest', 'Leverage_Incline_Chest_Press'],
   ['Fentes arrière (haltères)', 'Reverse Lunge (Dumbbell)', 'legs', 'Dumbbell_Rear_Lunge'],
-  ['Squat au poids du corps', 'Bodyweight Squat', 'legs', 'Bodyweight_Squat']
+  ['Squat au poids du corps', 'Bodyweight Squat', 'legs', 'Bodyweight_Squat'],
+  ['Curl marteau croisé (pinwheel)', 'Pinwheel Curl (Cross-Body Hammer)', 'biceps', 'Cross_Body_Hammer_Curl'],
+  ['Curl pupitre à la poulie', 'Cable Preacher Curl', 'biceps', 'Cable_Preacher_Curl'],
+  ['Développé militaire assis (barre)', 'Seated Barbell Press', 'shoulders', 'Seated_Barbell_Military_Press'],
+  ['Extension nuque assis (French press)', 'Seated French Press', 'triceps', 'Seated_Triceps_Press']
 ];
 const BUILTIN = BX.map(([fr, en, cat, img], i) => ({ id: 'd' + i, fr, en, cat, img, type: cat === 'cardio' ? 'dt' : 'wr' }));
 const isBuiltin = id => /^d\d+$/.test(id) && BUILTIN[+id.slice(1)];

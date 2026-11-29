@@ -7,7 +7,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const KEY = 'mtt-v1';
 const IMG = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
-const VERSION = 'v3.1';
+const VERSION = 'v3.2';
 
 /* ---------- Langue ---------- */
 let lang = 'fr';
@@ -30,11 +30,21 @@ const DEF_TPL = [
   ['lower', 'Bas du corps', 'Lower Body', [[16, 4], [21, 3], [18, 3], [23, 3], [25, 4], [41, 3]]],
   ['full', 'Corps complet', 'Full Body', [[16, 3], [0, 3], [10, 3], [26, 3], [23, 3], [39, 3]]]
 ];
+/* PHUL (Power Hypertrophy Upper Lower, Brandon Campbell) : [index exercice, séries (bas de la fourchette), reps visées (haut de la fourchette)] */
+const PHUL_TPL = [
+  ['phulUP', 'PHUL – Haut (force)', 'PHUL – Upper Power', [[0, 3, 5], [3, 3, 10], [10, 3, 5], [12, 3, 10], [26, 2, 8], [31, 2, 10], [36, 2, 10]]],
+  ['phulLP', 'PHUL – Bas (force)', 'PHUL – Lower Power', [[16, 3, 5], [8, 3, 5], [18, 3, 15], [23, 3, 10], [25, 4, 10]]],
+  ['phulUH', 'PHUL – Haut (hypertrophie)', 'PHUL – Upper Hypertrophy', [[2, 3, 12], [48, 3, 12], [13, 3, 12], [11, 3, 12], [28, 3, 12], [90, 3, 12], [35, 3, 12]]],
+  ['phulLH', 'PHUL – Bas (hypertrophie)', 'PHUL – Lower Hypertrophy', [[17, 3, 12], [69, 3, 12], [22, 3, 15], [23, 3, 15], [73, 3, 12], [74, 3, 12]]]
+];
+const ALL_TPL = DEF_TPL.concat(PHUL_TPL);
+const seedTpls = (d, list) => { for (const [k, fr, en, items] of list) { const id = uid() + k; d.templates.push({ id, name: lang === 'fr' ? fr : en, items: items.map(([i, s, r]) => ({ exId: 'd' + i, sets: s, reps: r || defaultReps('d' + i) })) }); d.defTpl[k] = id; } };
 const PROGS = [
   ['PPL ×2 (6 jours / semaine)', 'PPL ×2 (6 days / week)', ['push', 'pull', 'legs', 'push', 'pull', 'legs', null]],
   ['PPL (3 jours / semaine)', 'PPL (3 days / week)', ['push', 'pull', 'legs', null]],
   ['Haut / Bas (4 jours / semaine)', 'Upper / Lower (4 days / week)', ['upper', 'lower', null, 'upper', 'lower', null, null]],
-  ['Corps complet ×3', 'Full Body ×3', ['full', null, 'full', null, 'full', null, null]]
+  ['Corps complet ×3', 'Full Body ×3', ['full', null, 'full', null, 'full', null, null]],
+  ['PHUL – force + hypertrophie (4 jours / semaine)', 'PHUL – Power + Hypertrophy (4 days / week)', ['phulUP', 'phulLP', null, 'phulUH', 'phulLH', null, null]]
 ];
 const METRICS = [['weight', 'Poids du corps', 'Body weight', 'W'], ['bf', 'Masse grasse', 'Body fat', '%'], ['chest', 'Poitrine', 'Chest', 'cm'], ['waist', 'Tour de taille', 'Waist', 'cm'], ['hips', 'Hanches', 'Hips', 'cm'], ['arm', 'Bras', 'Arm', 'cm'], ['thigh', 'Cuisse', 'Thigh', 'cm'], ['calf', 'Mollet', 'Calf', 'cm']];
 const KINDS = [['n', 'Normale', 'Normal'], ['w', 'Échauffement', 'Warm-up'], ['d', 'Drop set', 'Drop set'], ['f', 'Jusqu’à l’échec', 'To failure']];
@@ -58,11 +68,9 @@ function load() {
     delete d.exercises;
   }
   lang = d.settings.lang;
-  if (!d.seedTpl) {
-    for (const [k, fr, en, items] of DEF_TPL) { const id = uid() + k; d.templates.push({ id, name: lang === 'fr' ? fr : en, items: items.map(([i, s]) => ({ exId: 'd' + i, sets: s, reps: defaultReps('d' + i) })) }); d.defTpl[k] = id; }
-    d.seedTpl = 1;
-  }
-  for (const [k, fr, en] of DEF_TPL) if (!d.defTpl[k]) { const t = d.templates.find(t => t.name === fr || t.name === en); if (t) d.defTpl[k] = t.id; }
+  if (!d.seedTpl) { seedTpls(d, DEF_TPL); d.seedTpl = 1; }
+  if (!d.seedPhul) { seedTpls(d, PHUL_TPL); d.seedPhul = 1; } // ajouté en v3.2, aussi pour les utilisateurs existants
+  for (const [k, fr, en] of ALL_TPL) if (!d.defTpl[k]) { const t = d.templates.find(t => t.name === fr || t.name === en); if (t) d.defTpl[k] = t.id; }
   d.templates.forEach(t => t.items.forEach(i => { if (!i.reps) i.reps = defaultReps(i.exId); }));
   return d;
 }

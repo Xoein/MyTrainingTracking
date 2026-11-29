@@ -56,7 +56,9 @@ h2{font-size:20px;margin:0}
 #restTime{position:relative;font-weight:800;font-size:18px;font-variant-numeric:tabular-nums}
 #sheetWrap{position:fixed;inset:0;z-index:20}
 #sheetWrap[hidden]{display:none}
-#sheetBg{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+#sheetBg{position:absolute;inset:0;background:rgba(0,0,0,.55);touch-action:none}
+#sheet{overscroll-behavior:contain}
+#lock{overscroll-behavior:contain;touch-action:none}
 #sheet{position:absolute;left:0;right:0;bottom:0;max-height:90vh;max-height:90dvh;overflow:auto;-webkit-overflow-scrolling:touch;background:var(--card);border-radius:18px 18px 0 0;padding:6px 16px calc(20px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto;animation:up .2s ease-out}
 @keyframes up{from{transform:translateY(40px);opacity:.4}}
 .sh-h{display:flex;justify-content:space-between;align-items:center;gap:8px;position:sticky;top:-6px;background:var(--card);padding:12px 0;z-index:2}

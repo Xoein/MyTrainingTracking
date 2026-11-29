@@ -7,7 +7,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const KEY = 'mtt-v1';
 const IMG = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
-const VERSION = 'v3.4';
+const VERSION = 'v3.5';
 
 /* ---------- Langue ---------- */
 let lang = 'fr';
@@ -163,8 +163,8 @@ async function updateWake() {
 /* ---------- Code PIN ---------- */
 let L = null, fails = 0, blockedUntil = 0, hiddenAt = 0;
 async function hashPin(salt, pin) { const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + pin)); return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join(''); }
-function showLock(mode, cb = null, cancelable = false) { L = { mode, buf: '', first: '', cb, cancelable }; $('#lock').hidden = false; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); drawLock(); }
-function hideLock() { L = null; $('#lock').hidden = true; }
+function showLock(mode, cb = null, cancelable = false) { L = { mode, buf: '', first: '', cb, cancelable }; $('#lock').hidden = false; setScrollLock('pin', true); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); drawLock(); }
+function hideLock() { L = null; $('#lock').hidden = true; setScrollLock('pin', false); }
 function drawLock(msg, bad) {
   const m = $('#lkMsg');
   m.textContent = msg || { unlock: T('Entre ton code', 'Enter your passcode'), verify: T('Confirme avec ton code', 'Confirm with your passcode'), set1: T('Choisis un code à 4 chiffres', 'Choose a 4-digit passcode'), set2: T('Retape le code', 'Re-enter the passcode') }[L.mode];
@@ -230,8 +230,18 @@ async function loadPhotos() {
 }
 
 /* ---------- Feuilles (bottom sheets) ---------- */
-function openSheet(html) { $('#sheet').innerHTML = html; $('#sheetWrap').hidden = false; }
-function closeSheet() { $('#sheetWrap').hidden = true; $('#sheet').innerHTML = ''; }
+/* Blocage du défilement de la page derrière une fenêtre (iOS ignore overflow:hidden sur body :
+   on fige le body en position fixe et on restaure la position exacte à la fermeture) */
+const scrollLocks = new Set(); let lockedY = 0;
+function setScrollLock(reason, on) {
+  const before = scrollLocks.size > 0;
+  if (on) scrollLocks.add(reason); else scrollLocks.delete(reason);
+  const after = scrollLocks.size > 0, b = document.body.style;
+  if (after && !before) { lockedY = window.scrollY; b.position = 'fixed'; b.top = `-${lockedY}px`; b.left = '0'; b.right = '0'; b.width = '100%'; }
+  else if (!after && before) { b.position = b.top = b.left = b.right = b.width = ''; window.scrollTo(0, lockedY); }
+}
+function openSheet(html) { $('#sheet').innerHTML = html; $('#sheetWrap').hidden = false; setScrollLock('sheet', true); }
+function closeSheet() { $('#sheetWrap').hidden = true; $('#sheet').innerHTML = ''; setScrollLock('sheet', false); }
 const closeBtn = () => `<button class="link" data-act="closeSheet">${T('Fermer', 'Close')}</button>`;
 const cancelBtn = () => `<button class="link" data-act="closeSheet">${T('Annuler', 'Cancel')}</button>`;
 const sheetHead = (title, left = '', right = closeBtn()) => `<div class="sh-h">${left || '<span style="width:60px"></span>'}<h3>${title}</h3>${right}</div>`;

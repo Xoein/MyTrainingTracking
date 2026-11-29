@@ -7,7 +7,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const KEY = 'mtt-v1';
 const IMG = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
-const VERSION = 'v3.3';
+const VERSION = 'v3.4';
 
 /* ---------- Langue ---------- */
 let lang = 'fr';
@@ -94,6 +94,8 @@ const exOpt = id => S.exSet[id] || {};
 const labels = e => e.type === 'dt' ? ['km', 'min'] : [S.settings.unit, 'reps'];
 const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) ? n : 0; };
 const fmtN = n => (Math.round(n * 10) / 10).toLocaleString(loc());
+/* Valeur de saisie avec le séparateur décimal de la langue (62,5 en français, 62.5 en anglais) */
+const fmtIn = v => v === '' || v == null ? '' : lang === 'fr' ? String(v).replace('.', ',') : String(v).replace(',', '.');
 const fmtK = n => n >= 1000 ? (Math.round(n / 100) / 10).toLocaleString(loc()) + 'k' : fmtN(n);
 const e1rm = (w, r) => (r > 0 && w > 0) ? (r === 1 ? w : w * (1 + r / 30)) : 0;
 const metric = (e, s) => e.type === 'dt' ? num(s.a) : e1rm(num(s.a), num(s.b));
@@ -114,19 +116,21 @@ const workIdx = (it, j) => it.sets.slice(0, j).filter(s => s.kind !== 'w').lengt
 /* Surcharge progressive : si toutes les séries de travail de la dernière séance ont atteint l'objectif de reps, on propose +incrément */
 function suggestion(it) {
   const e = ex(it.exId); if (e.type !== 'wr' || !it.target) return null;
-  const pw = prevWork(it.exId); if (!pw || !pw.length) return null;
+  const pw = (prevWork(it.exId) || []).filter(s => s.kind !== 'd'); if (!pw.length) return null; // les drop sets (volontairement plus légers) ne comptent pas
   const w = Math.max(...pw.map(s => num(s.a)));
-  if (w > 0 && pw.every(s => num(s.b) >= it.target)) return { a: String(Math.round((w + (exOpt(it.exId).inc || defInc())) * 100) / 100), b: String(it.target), up: true };
+  if (w > 0 && pw.every(s => num(s.b) >= it.target)) return { a: fmtIn(Math.round((w + (exOpt(it.exId).inc || defInc())) * 100) / 100), b: String(it.target), up: true };
   return null;
 }
 function ph(it, j) {
   const s = it.sets[j]; if (s.kind === 'w') return null;
-  const sug = suggestion(it); if (sug) return sug;
+  const sug = s.kind !== 'd' && suggestion(it); if (sug) return sug;
   const pw = prevWork(it.exId), p = pw && pw[workIdx(it, j)];
-  if (p) return { a: p.a, b: p.b };
-  for (let k = j - 1; k >= 0; k--) { const q = it.sets[k]; if (q.kind !== 'w' && (q.a !== '' || q.b !== '')) return q; }
+  if (p) return { a: fmtIn(p.a), b: fmtIn(p.b) };
+  for (let k = j - 1; k >= 0; k--) { const q = it.sets[k]; if (q.kind !== 'w' && (q.a !== '' || q.b !== '')) return { a: fmtIn(q.a), b: fmtIn(q.b) }; }
   return null;
 }
+/* Superset : un exercice n'est lié au suivant que s'il existe bien un suivant */
+const ssLinked = (items, i) => !!(items[i] && items[i].ss && i < items.length - 1);
 function defaultName() { const h = new Date().getHours(); return h < 12 ? T('Entraînement du matin', 'Morning Workout') : h < 18 ? T('Entraînement de l’après-midi', 'Afternoon Workout') : T('Entraînement du soir', 'Evening Workout'); }
 function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2400); }
 const kindLetter = k => ({ w: 'W', d: 'D', f: 'F' }[k] || '');
@@ -269,7 +273,7 @@ function calendar() {
   const y = d0.getFullYear(), m = d0.getMonth(), days = new Date(y, m + 1, 0).getDate(), off = (new Date(y, m, 1).getDay() + 6) % 7, today = new Date();
   const byDay = {}; for (const w of S.workouts) { const d = new Date(w.start); if (d.getFullYear() === y && d.getMonth() === m) (byDay[d.getDate()] = byDay[d.getDate()] || []).push(w); }
   const wd = lang === 'fr' ? ['L', 'M', 'M', 'J', 'V', 'S', 'D'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-  return `<div class="card"><div class="row"><button class="icon" data-act="calNav" data-d="-1">‹</button><b>${d0.toLocaleDateString(loc(), { month: 'long', year: 'numeric' })}</b><button class="icon" data-act="calNav" data-d="1">›</button></div>
+  return `<div class="card"><div class="row"><button class="icon" data-act="calNav" data-d="-1" aria-label="${T('Mois précédent', 'Previous month')}">‹</button><b>${d0.toLocaleDateString(loc(), { month: 'long', year: 'numeric' })}</b><button class="icon" data-act="calNav" data-d="1" aria-label="${T('Mois suivant', 'Next month')}">›</button></div>
   <div class="cal">${wd.map(x => `<span class="wd">${x}</span>`).join('')}${'<span></span>'.repeat(off)}${Array.from({ length: days }, (_, i) => {
     const n = i + 1, ws = byDay[n], isT = today.getFullYear() === y && today.getMonth() === m && today.getDate() === n;
     return ws ? `<button class="day on ${isT ? 'today' : ''}" data-act="wOpen" data-id="${ws[0].id}">${n}</button>` : `<span class="day ${isT ? 'today' : ''}">${n}</span>`; }).join('')}</div></div>`;
@@ -302,15 +306,24 @@ function vHome() {
   const days = S.lastExport ? Math.floor((Date.now() - S.lastExport) / 864e5) : null;
   const backup = S.workouts.length && (days === null || days >= 7)
     ? `<button class="card warn" data-act="export">💾 ${days === null ? T('Aucune sauvegarde pour l’instant.', 'No backup yet.') : T(`Dernière sauvegarde il y a ${days} jours.`, `Last backup ${days} days ago.`)} <b>${T('Exporter maintenant', 'Export now')}</b></button>` : '';
+  const builtin = new Set(Object.values(S.defTpl)), mine = S.templates.filter(t => !builtin.has(t.id));
+  const packs = TPL_PACKS.map(([flag, list], n) => ({ k: flag, name: [T('Classiques — PPL, Haut/Bas, Corps complet', 'Classics — PPL, Upper/Lower, Full Body'), 'PHUL', 'Power Muscle Burn'][n],
+    tpls: list.map(([k]) => S.templates.find(t => t.id === S.defTpl[k])).filter(Boolean) })).filter(p => p.tpls.length);
   return `<header class="top"><h1>${T('Entraîner', 'Workout')}</h1></header>${backup}
   ${progCard()}
   <button class="btn primary block" data-act="startEmpty">${T('Commencer un entraînement vide', 'Start an empty workout')}</button>
   <div class="sec"><h2>${T('Mes modèles', 'My templates')}</h2><button class="link" data-act="newTpl">+ ${T('Modèle', 'Template')}</button></div>
-  ${S.templates.length ? S.templates.map(t => `<div class="card" data-act="tplOpen" data-id="${t.id}">
-    <div class="row"><b>${esc(t.name)}</b><button class="icon" data-act="tplEdit" data-id="${t.id}">✎</button></div>
+  ${mine.length ? mine.map(tplCard).join('') : `<p class="muted small">${T('Crée ton propre modèle avec « + Modèle », ou enregistre une séance terminée comme modèle depuis l’historique.', 'Create your own with “+ Template”, or save a finished workout as a template from History.')}</p>`}
+  <div class="sec"><h2>${T('Modèles fournis', 'Built-in templates')}</h2></div>
+  ${packs.map(p => `<button class="pack" data-act="packToggle" data-k="${p.k}" aria-expanded="${!!openPacks[p.k]}"><span>${esc(p.name)}</span><span class="muted small">${p.tpls.length} <span class="chev ${openPacks[p.k] ? 'open' : ''}">›</span></span></button>
+    ${openPacks[p.k] ? p.tpls.map(tplCard).join('') : ''}`).join('')}`;
+}
+let openPacks = {};
+function tplCard(t) {
+  return `<div class="card" data-act="tplOpen" data-id="${t.id}">
+    <div class="row"><b class="tname">${esc(t.name)}</b><button class="icon" data-act="tplEdit" data-id="${t.id}" aria-label="${T('Modifier le modèle', 'Edit template')}">✎</button></div>
     ${t.items.length ? `<div class="dur">${tplDurLabel(t)}</div>` : ''}
-    <div class="muted small">${t.items.map(i => `${i.sets} × ${i.reps || ''} ${esc(exName(ex(i.exId)))}`).join('<br>') || T('Vide', 'Empty')}</div></div>`).join('')
-    : `<p class="empty">${T('Aucun modèle pour l’instant.', 'No templates yet.')}</p>`}`;
+    <div class="muted small">${t.items.map(i => `${i.sets} × ${i.reps || ''} ${esc(exName(ex(i.exId)))}`).join('<br>') || T('Vide', 'Empty')}</div></div>`;
 }
 
 function vActive() {
@@ -318,27 +331,27 @@ function vActive() {
   return `<header class="top"><button class="btn ghost small" data-act="cancelW">${T('Annuler', 'Cancel')}</button><span class="timer" id="elapsed"></span><button class="btn ok small" data-act="finishW">${T('Terminer', 'Finish')}</button></header>
   <input class="wname" data-f="wname" value="${esc(w.name)}" autocomplete="off">
   <div class="muted small">${fmtDate(w.start)}${S.settings.wake && 'wakeLock' in navigator ? ' · ☀️ ' + T('écran maintenu allumé', 'screen kept on') : ''}</div>
-  ${w.items.map((it, i) => exCard(it, i, i > 0 && w.items[i - 1].ss)).join('')}
+  ${w.items.map((it, i) => exCard(it, i, ssLinked(w.items, i - 1), ssLinked(w.items, i))).join('')}
   <button class="btn soft block" data-act="addEx">+ ${T('Ajouter un exercice', 'Add exercise')}</button>
   <textarea class="wnote" data-f="wnote" rows="2" placeholder="📝 ${T('Note de séance (forme, sommeil, douleurs…)', 'Workout note (energy, sleep, pain…)')}">${esc(w.note || '')}</textarea>`;
 }
 
-function exCard(it, i, linkedAbove) {
+function exCard(it, i, linkedAbove, linkedBelow) {
   const e = ex(it.exId), [la, lb] = labels(e), pw = prevWork(it.exId), o = exOpt(it.exId), sug = suggestion(it);
-  const info = [it.target ? `🎯 ${it.target} reps` : '', sug ? `<span class="up">↑ ${T('Progression', 'Progress')} : ${fmtN(num(sug.a))} ${S.settings.unit}</span>` : '', o.rest ? `⏱ ${fmtClock(o.rest)}` : ''].filter(Boolean).join(' · ');
-  return `<div class="card ${it.ss ? 'ss-top' : ''} ${linkedAbove ? 'ss-bot' : ''}">${it.ss || linkedAbove ? `<div class="ss-tag">Superset</div>` : ''}
-  <div class="row"><button class="exh" data-act="exInfo" data-id="${e.id}">${thumb(e)}<b class="accent">${esc(exName(e))}</b></button><button class="icon" data-act="exMenu" data-i="${i}">⋯</button></div>
+  const info = [e.type === 'wr' && it.target ? `🎯 ${it.target} reps` : '', sug ? `<span class="up">↑ ${T('Progression', 'Progress')} : ${fmtN(num(sug.a))} ${S.settings.unit}</span>` : '', o.rest ? `⏱ ${fmtClock(o.rest)}` : ''].filter(Boolean).join(' · ');
+  return `<div class="card ${linkedBelow ? 'ss-top' : ''} ${linkedAbove ? 'ss-bot' : ''}">${linkedBelow || linkedAbove ? `<div class="ss-tag">Superset</div>` : ''}
+  <div class="row"><button class="exh" data-act="exInfo" data-id="${e.id}">${thumb(e)}<b class="accent">${esc(exName(e))}</b></button><button class="icon" data-act="exMenu" data-i="${i}" aria-label="${T('Options de l’exercice', 'Exercise options')}">⋯</button></div>
   ${info ? `<div class="small muted exinfo">${info}</div>` : ''}${o.note ? `<div class="note">📝 ${esc(o.note)}</div>` : ''}
-  <div class="sets"><div class="sh"><span>${T('Série', 'Set')}</span><span>${T('Précédent', 'Previous')}</span><span>${la}</span><span>${lb}</span><span>✓</span></div>
+  <div class="sets"><div class="sh"><span>${T('Série', 'Set')}</span><span><span class="lg">${T('Précédent', 'Previous')}</span><span class="sm">${T('Préc.', 'Prev.')}</span></span><span>${la}</span><span>${lb}</span><span>✓</span></div>
   ${it.sets.map((s, j) => {
     const wi = workIdx(it, j), p = s.kind !== 'w' && pw && pw[wi], h = ph(it, j);
     const lab = s.kind && s.kind !== 'n' ? `<span class="k-${s.kind}">${kindLetter(s.kind)}</span>` : `<span>${wi + 1}</span>`;
     return `<div class="set ${s.done ? 'done' : ''} ${s.kind === 'w' ? 'warm' : ''}">
-      <button class="sn" data-act="setMenu" data-i="${i}" data-j="${j}">${lab}${s.rpe ? `<small>@${s.rpe}</small>` : ''}</button>
+      <button class="sn" data-act="setMenu" data-i="${i}" data-j="${j}" aria-label="${T('Options de la série', 'Set options')}">${lab}${s.rpe ? `<small>@${s.rpe}</small>` : ''}</button>
       <span class="prev">${p ? `${fmtN(num(p.a))} × ${fmtN(num(p.b))}` : '—'}</span>
-      <input inputmode="decimal" data-f="a" data-i="${i}" data-j="${j}" value="${esc(s.a)}" placeholder="${h ? esc(h.a) : ''}">
-      <input inputmode="${e.type === 'dt' ? 'decimal' : 'numeric'}" data-f="b" data-i="${i}" data-j="${j}" value="${esc(s.b)}" placeholder="${h ? esc(h.b) : ''}">
-      <button class="chk" data-act="toggleSet" data-i="${i}" data-j="${j}">✓</button></div>`;
+      <input inputmode="decimal" data-f="a" data-i="${i}" data-j="${j}" value="${esc(s.a)}" placeholder="${h ? esc(h.a) : ''}" aria-label="${la}">
+      <input inputmode="${e.type === 'dt' ? 'decimal' : 'numeric'}" data-f="b" data-i="${i}" data-j="${j}" value="${esc(s.b)}" placeholder="${h ? esc(h.b) : ''}" aria-label="${lb}">
+      <button class="chk" data-act="toggleSet" data-i="${i}" data-j="${j}" aria-label="${T('Valider la série', 'Complete set')}">✓</button></div>`;
   }).join('')}</div>
   <button class="btn soft small block" data-act="addSet" data-i="${i}">+ ${T('Ajouter une série', 'Add set')}</button></div>`;
 }
@@ -491,11 +504,9 @@ function tplEditor() {
   openSheet(sheetHead(t.id ? T('Modifier le modèle', 'Edit template') : T('Nouveau modèle', 'New template'), cancelBtn(), `<button class="link b" data-act="tplSave">OK</button>`) + `
   <input class="wname" data-f="tplname" value="${esc(t.name)}" placeholder="${T('Nom du modèle', 'Template name')}" autocomplete="off">
   ${t.items.length ? `<div class="muted small">${T('Séries × répétitions visées', 'Sets × target reps')}</div>` : ''}
-  ${t.items.map((it, i) => `<div class="tpl-it">${thumb(ex(it.exId))}<span>${esc(exName(ex(it.exId)))}</span>
-    <div class="stepper"><button data-act="tplSets" data-i="${i}" data-d="-1">−</button><b>${it.sets}</b><button data-act="tplSets" data-i="${i}" data-d="1">+</button></div>
-    <span class="muted">×</span>
-    <div class="stepper"><button data-act="tplReps" data-i="${i}" data-d="-1">−</button><b>${it.reps}</b><button data-act="tplReps" data-i="${i}" data-d="1">+</button></div>
-    <button class="icon danger" data-act="tplDel" data-i="${i}">✕</button></div>`).join('') || `<p class="empty">${T('Ajoute des exercices à ce modèle.', 'Add exercises to this template.')}</p>`}
+  ${t.items.map((it, i) => `<div class="tpl-ed"><div class="tpl-it">${thumb(ex(it.exId))}<span>${esc(exName(ex(it.exId)))}</span><button class="icon danger" data-act="tplDel" data-i="${i}" aria-label="${T('Retirer', 'Remove')}">✕</button></div>
+    <div class="tpl-ctl"><span class="muted small">${T('Séries', 'Sets')}</span><div class="stepper"><button data-act="tplSets" data-i="${i}" data-d="-1" aria-label="−">−</button><b>${it.sets}</b><button data-act="tplSets" data-i="${i}" data-d="1" aria-label="+">+</button></div>
+    <span class="muted small">${ex(it.exId).type === 'dt' ? 'min' : 'Reps'}</span><div class="stepper"><button data-act="tplReps" data-i="${i}" data-d="-1" aria-label="−">−</button><b>${it.reps}</b><button data-act="tplReps" data-i="${i}" data-d="1" aria-label="+">+</button></div></div></div>`).join('') || `<p class="empty">${T('Ajoute des exercices à ce modèle.', 'Add exercises to this template.')}</p>`}
   <button class="btn soft block" data-act="tplAddEx">+ ${T('Ajouter un exercice', 'Add exercise')}</button>
   ${t.id ? `<button class="btn danger block" data-act="tplRemove">${T('Supprimer le modèle', 'Delete template')}</button>` : ''}`);
 }
@@ -556,7 +567,7 @@ function bodySheet(k) {
 function startWorkout(name, items, prog = null) {
   if (S.active) { toast(T('Un entraînement est déjà en cours', 'A workout is already in progress')); tab = 'home'; closeSheet(); render(); return; }
   S.active = { id: uid(), name, start: Date.now(), restEnd: 0, restTotal: 0, note: '', prog,
-    items: items.map(it => ({ exId: it.exId, target: it.reps || null, sets: Array.from({ length: Math.max(1, it.sets) }, () => blankSet()) })) };
+    items: items.map(it => ({ exId: it.exId, target: ex(it.exId).type === 'wr' ? it.reps || null : null, sets: Array.from({ length: Math.max(1, it.sets) }, () => blankSet()) })) };
   save(); closeSheet(); tab = 'home'; render(); scrollTo(0, 0);
 }
 
@@ -598,24 +609,25 @@ const A = {
     S.program = { name: T(pr[0], pr[1]), days: pr[2].map(k => k ? S.defTpl[k] : null), idx: 0 }; save(); render(); progSheet();
   },
   progAdd: d => { if (!S.program) S.program = { name: T('Mon programme', 'My program'), days: [], idx: 0 }; S.program.days.push(d.id || null); save(); render(); progSheet(); },
-  progDel: d => { const p = S.program; p.days.splice(+d.i, 1); if (p.idx >= p.days.length) p.idx = 0; if (!p.days.length) S.program = null; save(); render(); progSheet(); },
+  packToggle: d => { openPacks[d.k] = !openPacks[d.k]; render(); },
+  progDel: d => { const p = S.program, i = +d.i; p.days.splice(i, 1); if (i < p.idx) p.idx--; if (p.idx >= p.days.length) p.idx = 0; if (!p.days.length) S.program = null; save(); render(); progSheet(); },
   progSetNext: d => { S.program.idx = +d.i; save(); render(); progSheet(); },
   progStop: () => { if (!confirm(T('Arrêter le programme ?', 'Stop the program?'))) return; S.program = null; save(); closeSheet(); render(); },
   progSkip: () => { const p = S.program; p.idx = (p.idx + 1) % p.days.length; save(); render(); },
   progStart: () => { const p = S.program, t = S.templates.find(x => x.id === p.days[p.idx]); if (t) startWorkout(t.name, t.items, p.idx); },
 
-  addEx: () => pickEx(id => { const pw = prevWork(id); S.active.items.push({ exId: id, target: defaultReps(id), sets: Array.from({ length: pw && pw.length ? pw.length : 3 }, () => blankSet()) }); save(); render(); }),
+  addEx: () => pickEx(id => { const pw = prevWork(id); S.active.items.push({ exId: id, target: ex(id).type === 'wr' ? defaultReps(id) : null, sets: Array.from({ length: pw && pw.length ? pw.length : 3 }, () => blankSet()) }); save(); render(); }),
   addSet: d => { S.active.items[+d.i].sets.push(blankSet()); save(); render(); },
   toggleSet: d => {
     unlockAudio();
     const i = +d.i, j = +d.j, it = S.active.items[i], s = it.sets[j], e = ex(it.exId);
     if (!s.done) {
       const h = ph(it, j);
-      if (s.a === '' && h) s.a = h.a; if (s.b === '' && h) s.b = h.b;
+      if (s.a === '' && h) s.a = fmtIn(h.a); if (s.b === '' && h) s.b = fmtIn(h.b);
       if (e.type === 'wr' ? s.b === '' : (s.a === '' && s.b === '')) { toast(T('Saisis les valeurs de la série', 'Enter the set values')); return; }
       s.done = true;
       const rest = s.kind === 'w' ? Math.min(60, exOpt(it.exId).rest || S.settings.rest || 60) : (exOpt(it.exId).rest || S.settings.rest);
-      if (rest > 0 && e.type === 'wr' && !it.ss) { S.active.restEnd = Date.now() + rest * 1000; S.active.restTotal = rest; }
+      if (rest > 0 && e.type === 'wr' && !ssLinked(S.active.items, i)) { S.active.restEnd = Date.now() + rest * 1000; S.active.restTotal = rest; }
     } else s.done = false;
     save(); render();
   },
@@ -663,8 +675,8 @@ const A = {
   plateOpen: () => plateSheet(''),
   exSS: d => { const it = S.active.items[+d.i]; it.ss = !it.ss; save(); closeSheet(); render(); },
   exMove: d => { const a = S.active.items, i = +d.i, k = i + +d.d; if (k >= 0 && k < a.length) [a[i], a[k]] = [a[k], a[i]]; save(); closeSheet(); render(); },
-  exReplace: d => pickEx(id => { const it = S.active.items[+d.i]; it.exId = id; it.target = it.target || defaultReps(id); save(); render(); }),
-  exRemove: d => { S.active.items.splice(+d.i, 1); save(); closeSheet(); render(); },
+  exReplace: d => pickEx(id => { const it = S.active.items[+d.i]; it.exId = id; it.target = ex(id).type === 'wr' ? (it.target || defaultReps(id)) : null; save(); render(); }),
+  exRemove: d => { const a = S.active.items, i = +d.i; if (i > 0 && a[i - 1].ss && !a[i].ss) a[i - 1].ss = false; a.splice(i, 1); save(); closeSheet(); render(); },
   cancelW: () => { if (confirm(T('Annuler cet entraînement ? Les données de la séance seront perdues.', 'Cancel this workout? Its data will be lost.'))) { S.active = null; save(); render(); } },
   finishW: () => {
     const w = S.active;

@@ -1,9 +1,9 @@
 // Service worker : fonctionne hors ligne (salle de sport sans réseau).
 // App : "stale-while-revalidate" (réponse immédiate depuis le cache, mise à jour en arrière-plan).
 // Images d'exercices : mises en cache à la première consultation.
-const CACHE = 'mtt-v2';
+const CACHE = 'mtt-v3';
 const IMG_CACHE = 'mtt-img-v1';
-const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'instructions.json', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'instructions.json', 'instructions.fr.json','manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

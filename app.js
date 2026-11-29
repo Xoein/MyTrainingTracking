@@ -361,7 +361,7 @@ function vSettings() {
   </div>
   <div class="card small muted">${S.workouts.length} ${T('séance(s)', 'workout(s)')} · ${allEx().length} ${T('exercices', 'exercises')} · ${S.templates.length} ${T('modèle(s)', 'template(s)')}</div>
   <button class="btn danger block" data-act="reset">${T('Tout effacer', 'Erase everything')}</button>
-  <p class="muted small" style="text-align:center">MyTrainingTracking · v2.0<br>${T('Images d’exercices', 'Exercise images')} : free-exercise-db (${T('domaine public', 'public domain')})</p>`;
+  <p class="muted small" style="text-align:center">MyTrainingTracking · v2.1<br>${T('Images d’exercices', 'Exercise images')} : free-exercise-db (${T('domaine public', 'public domain')})</p>`;
 }
 
 /* ---------- Feuilles spécifiques ---------- */
@@ -390,12 +390,13 @@ function chart(pts, unit) {
   <text x="${p}" y="16" class="tx">max ${fmtN(mx)} ${unit}</text><text x="${W - p}" y="${H - 6}" text-anchor="end" class="tx">${pts.length} ${T('séances', 'workouts')}</text></svg>`;
 }
 
-let INSTR = null;
+const INSTR = {};
 async function loadInstr(img) {
   const box = $('#instr'); if (!box) return;
-  try { INSTR = INSTR || await (await fetch('instructions.json')).json(); } catch (e) { return; }
-  const steps = INSTR[img]; if (!steps || !$('#instr')) return;
-  $('#instr').innerHTML = `<div class="sec" style="margin-top:14px"><h2>${T('Exécution', 'How to')}</h2>${lang === 'fr' ? '<span class="muted small">en anglais</span>' : ''}</div><ol class="instr">${steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>`;
+  const file = lang === 'fr' ? 'instructions.fr.json' : 'instructions.json';
+  try { INSTR[file] = INSTR[file] || await (await fetch(file)).json(); } catch (e) { return; }
+  const steps = INSTR[file][img]; if (!steps || !$('#instr')) return;
+  $('#instr').innerHTML = `<div class="sec" style="margin-top:14px"><h2>${T('Exécution', 'How to')}</h2></div><ol class="instr">${steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>`;
 }
 
 function exInfo(id) {

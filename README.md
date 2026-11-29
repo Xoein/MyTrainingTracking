@@ -13,6 +13,13 @@ PWA personnelle de suivi de musculation (iPhone). Aucune dépendance, aucun serv
 - Modèles fournis : Push / Pull / Legs, Haut / Bas du corps, Corps complet
 - Langue : français ou anglais (Réglages)
 - Code PIN à 4 chiffres (à l'ouverture, après 1 min en arrière-plan, avant import / effacement / suppression de séance)
+- Surcharge progressive automatique (objectif de reps + incrément par exercice)
+- Échauffement automatique (50 / 70 / 85 %), types de séries (W, drop set, échec), RPE, supersets
+- Notes par exercice et par séance, repos personnalisé par exercice
+- Calculateur de disques, écran maintenu allumé pendant la séance
+- Programmes sur plusieurs jours (PPL ×2, PPL, Haut/Bas, Corps complet ×3 ou cycle perso)
+- Onglet Progrès : série de semaines, calendrier, carte musculaire, volume, records 1/3/5/10RM, mensurations, photos (stockées sur le téléphone, non incluses dans l'export)
+- Rappel de sauvegarde après 7 jours sans export
 - Export / import JSON (sauvegarde vers Fichiers / iCloud Drive)
 - Fonctionne hors ligne (service worker ; les images sont mises en cache après la 1re consultation)
 

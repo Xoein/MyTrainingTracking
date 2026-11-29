@@ -20,6 +20,7 @@
 <nav id="tabs">
   <button data-tab="home"><svg viewBox="0 0 24 24"><path d="M3 10h2v4H3zM6 7h2v10H6zM16 7h2v10h-2zM19 10h2v4h-2zM8 11h8v2H8z"/></svg><span id="tab-home"></span></button>
   <button data-tab="history"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9h-2a7 7 0 1 1-2.05-4.95L14 10h7V3l-2.64 2.64A8.96 8.96 0 0 0 12 3zm-1 5v5l4.25 2.52.77-1.28L12.5 12.2V8z"/></svg><span id="tab-history"></span></button>
+  <button data-tab="stats"><svg viewBox="0 0 24 24"><path d="M4 20h16v2H4zM5 11h3v7H5zm5.5-5h3v12h-3zM16 9h3v9h-3z"/></svg><span id="tab-stats"></span></button>
   <button data-tab="exercises"><svg viewBox="0 0 24 24"><path d="M4 5h16v2H4zm0 6h16v2H4zm0 6h10v2H4z"/></svg><span id="tab-exercises"></span></button>
   <button data-tab="settings"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.4-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.3 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.4 2.5-1a7.4 7.4 0 0 0 1.7 1l.3 2.7h4l.3-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg><span id="tab-settings"></span></button>
 </nav>
@@ -39,6 +40,8 @@
   </div>
 </div>
 <input type="file" id="importFile" accept="application/json,.json" hidden>
+<input type="file" id="photoFile" accept="image/*" hidden>
+<script src="data.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

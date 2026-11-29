@@ -1,11 +1,12 @@
 // Service worker : fonctionne hors ligne (salle de sport sans réseau).
 // App : "stale-while-revalidate" (réponse immédiate depuis le cache, mise à jour en arrière-plan).
 // Images d'exercices : mises en cache à la première consultation.
-const CACHE = 'mtt-v4';
+const CACHE = 'mtt-v5';
 const IMG_CACHE = 'mtt-img-v1';
-const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'instructions.json', 'instructions.fr.json','manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+const FILES = ['./', 'index.html', 'styles.css', 'data.js', 'app.js','instructions.json', 'instructions.fr.json','manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
-self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
+// cache:'reload' : on ignore le cache HTTP du navigateur pour ne jamais mélanger ancienne et nouvelle version
+self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== IMG_CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });

@@ -7,7 +7,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const KEY = 'mtt-v1';
 const IMG = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
-const VERSION = 'v3.7';
+const VERSION = 'v3.8';
 
 /* ---------- Langue ---------- */
 let lang = 'fr';
@@ -122,8 +122,8 @@ function suggestion(it) {
   return null;
 }
 function ph(it, j) {
+  // Valeurs grisées = séance précédente (la suggestion de progression s'applique en touchant « ↑ Progression »)
   const s = it.sets[j]; if (s.kind === 'w') return null;
-  const sug = s.kind !== 'd' && suggestion(it); if (sug) return sug;
   const pw = prevWork(it.exId), p = pw && pw[workIdx(it, j)];
   if (p) return { a: fmtIn(p.a), b: fmtIn(p.b) };
   for (let k = j - 1; k >= 0; k--) { const q = it.sets[k]; if (q.kind !== 'w' && (q.a !== '' || q.b !== '')) return { a: fmtIn(q.a), b: fmtIn(q.b) }; }
@@ -396,7 +396,7 @@ function vActive() {
 
 function exCard(it, i, linkedAbove, linkedBelow) {
   const e = ex(it.exId), [la, lb] = labels(e), pw = prevWork(it.exId), o = exOpt(it.exId), sug = suggestion(it);
-  const info = [e.type === 'wr' && it.target ? `🎯 ${it.target} reps` : '', sug ? `<span class="up">↑ ${T('Progression', 'Progress')} : ${fmtN(num(sug.a))} ${S.settings.unit}</span>` : '', o.rest ? `⏱ ${fmtClock(o.rest)}` : ''].filter(Boolean).join(' · ');
+  const info = [e.type === 'wr' && it.target ? `🎯 ${it.target} reps` : '', sug ? `<button class="up" data-act="applySug" data-i="${i}">↑ ${T('Progression', 'Progress')} : ${fmtN(num(sug.a))} ${S.settings.unit} · ${T('appliquer', 'apply')}</button>` : '', o.rest ? `⏱ ${fmtClock(o.rest)}` : ''].filter(Boolean).join(' · ');
   return `<div class="card ${linkedBelow ? 'ss-top' : ''} ${linkedAbove ? 'ss-bot' : ''}">${linkedBelow || linkedAbove ? `<div class="ss-tag">Superset</div>` : ''}
   <div class="row"><button class="exh" data-act="exInfo" data-id="${e.id}">${thumb(e)}<b class="accent">${esc(exName(e))}</b></button><button class="icon" data-act="exMenu" data-i="${i}" aria-label="${T('Options de l’exercice', 'Exercise options')}">⋯</button></div>
   ${info ? `<div class="small muted exinfo">${info}</div>` : ''}${o.note ? `<div class="note">📝 ${esc(o.note)}</div>` : ''}
@@ -728,6 +728,12 @@ const A = {
     o.note = $('#oNote').value.trim(); o.rest = +$('#oRest').value || 0; o.inc = num($('#oInc').value) || 0;
     it.target = parseInt($('#oReps').value, 10) || null;
     save(); closeSheet(); render();
+  },
+  applySug: d => {
+    const it = S.active.items[+d.i], sug = suggestion(it); if (!sug) return;
+    let n = 0; it.sets.forEach(s => { if (!s.done && s.kind !== 'w' && s.kind !== 'd') { s.a = sug.a; n++; } });
+    if (!n) return toast(T('Aucune série à modifier', 'No set to update'));
+    save(); render(); toast(`↑ ${fmtN(num(sug.a))} ${S.settings.unit} — ${n} ${T('série(s)', 'set(s)')}`);
   },
   warmup: d => {
     const it = S.active.items[+d.i], first = it.sets.findIndex(s => s.kind !== 'w');

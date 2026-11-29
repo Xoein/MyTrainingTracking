@@ -1,5 +1,5 @@
 :root{--bg:#0e1014;--card:#181b22;--card2:#232731;--line:#2b303b;--tx:#eef1f6;--mu:#8b93a3;--ac:#4f8cff;--ok:#2fbf71;--danger:#ff5d5d;--r:14px;color-scheme:dark}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-text-size-adjust:100%}
 body{overscroll-behavior-y:none}
 main{padding:0 16px calc(96px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}

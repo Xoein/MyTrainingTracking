@@ -33,8 +33,17 @@ h2{font-size:20px;margin:0}
 .sets{margin-top:10px}
 .sh,.set{display:grid;grid-template-columns:30px minmax(54px,1fr) minmax(50px,68px) minmax(46px,68px) 38px;gap:7px;align-items:center}
 .sh{font-size:12px;color:var(--mu);font-weight:600;padding:0 4px 4px;text-align:center}
-.set{padding:5px 4px;border-radius:10px;text-align:center}
-.set.done{background:rgba(47,191,113,.16)}
+.set{padding:5px 4px;border-radius:10px;text-align:center;position:relative;background:var(--card);transition:transform .22s ease}
+.set.done{background:linear-gradient(rgba(47,191,113,.16),rgba(47,191,113,.16)),var(--card)}
+.set.dragging{transition:none}
+/* Glisser pour supprimer */
+.swipe{position:relative;overflow:hidden;border-radius:10px;touch-action:pan-y;transition:height .22s ease}
+.swipe-del{position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-end;padding-right:16px;background:var(--danger);color:#fff;font-weight:700;font-size:14px;border-radius:10px;opacity:0}
+.swipe.active .swipe-del,.swipe.open .swipe-del{opacity:1}
+.swipe.arm .swipe-del{background:#d92d2d}
+.swipe.gone{opacity:.6}
+.toast.undo{display:flex;align-items:center;gap:14px;padding:8px 8px 8px 16px}
+.toast.undo button{background:var(--ac);color:#fff;border-radius:9px;padding:7px 12px;font-weight:700}
 .set .sn{font-weight:700;color:var(--mu);height:34px;border-radius:8px}
 .set .prev{color:var(--mu);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .set input{width:100%;height:36px;border:0;border-radius:8px;background:var(--card2);text-align:center;font-weight:600;outline:none;padding:0}
@@ -134,7 +143,7 @@ h2{font-size:20px;margin:0}
 .dur{display:inline-block;margin-top:6px;padding:3px 9px;border-radius:8px;background:rgba(79,140,255,.14);color:var(--ac);font-size:13px;font-weight:600}
 .set .sn{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;background:none}
 .set .sn small{font-size:10px;color:var(--ac);font-weight:700}
-.set.warm{opacity:.85}
+.set.warm input,.set.warm .prev{opacity:.85}
 .k-w{color:#f5a524}.k-d{color:#a78bfa}.k-f{color:var(--danger)}
 .exinfo{margin-top:6px}
 .up{color:var(--ok);font-weight:700}

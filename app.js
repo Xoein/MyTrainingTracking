@@ -7,7 +7,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const KEY = 'mtt-v1';
 const IMG = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
-const VERSION = 'v3.5';
+const VERSION = 'v3.6';
 
 /* ---------- Langue ---------- */
 let lang = 'fr';
@@ -356,12 +356,12 @@ function exCard(it, i, linkedAbove, linkedBelow) {
   ${it.sets.map((s, j) => {
     const wi = workIdx(it, j), p = s.kind !== 'w' && pw && pw[wi], h = ph(it, j);
     const lab = s.kind && s.kind !== 'n' ? `<span class="k-${s.kind}">${kindLetter(s.kind)}</span>` : `<span>${wi + 1}</span>`;
-    return `<div class="set ${s.done ? 'done' : ''} ${s.kind === 'w' ? 'warm' : ''}">
+    return `<div class="swipe" data-i="${i}" data-j="${j}"><button class="swipe-del" data-act="swipeDel" tabindex="-1" aria-label="${T('Supprimer la série', 'Delete set')}">🗑 ${T('Supprimer', 'Delete')}</button><div class="set ${s.done ? 'done' : ''} ${s.kind === 'w' ? 'warm' : ''}">
       <button class="sn" data-act="setMenu" data-i="${i}" data-j="${j}" aria-label="${T('Options de la série', 'Set options')}">${lab}${s.rpe ? `<small>@${s.rpe}</small>` : ''}</button>
       <span class="prev">${p ? `${fmtN(num(p.a))} × ${fmtN(num(p.b))}` : '—'}</span>
       <input inputmode="decimal" data-f="a" data-i="${i}" data-j="${j}" value="${esc(s.a)}" placeholder="${h ? esc(h.a) : ''}" aria-label="${la}">
       <input inputmode="${e.type === 'dt' ? 'decimal' : 'numeric'}" data-f="b" data-i="${i}" data-j="${j}" value="${esc(s.b)}" placeholder="${h ? esc(h.b) : ''}" aria-label="${lb}">
-      <button class="chk" data-act="toggleSet" data-i="${i}" data-j="${j}" aria-label="${T('Valider la série', 'Complete set')}">✓</button></div>`;
+      <button class="chk" data-act="toggleSet" data-i="${i}" data-j="${j}" aria-label="${T('Valider la série', 'Complete set')}">✓</button></div></div>`;
   }).join('')}</div>
   <button class="btn soft small block" data-act="addSet" data-i="${i}">+ ${T('Ajouter une série', 'Add set')}</button></div>`;
 }
@@ -652,7 +652,14 @@ const A = {
   },
   setKind: d => { S.active.items[+d.i].sets[+d.j].kind = d.k; save(); render(); A.setMenu(d); },
   setRpe: d => { S.active.items[+d.i].sets[+d.j].rpe = d.r; save(); render(); A.setMenu(d); },
-  setDel: d => { const it = S.active.items[+d.i]; it.sets.splice(+d.j, 1); if (!it.sets.length) S.active.items.splice(+d.i, 1); save(); closeSheet(); render(); },
+  setDel: d => delSet(+d.i, +d.j),
+  swipeDel: (d, el) => swDelete(el.closest('.swipe')),
+  undoDel: () => {
+    if (!undo || !S.active) return; const u = undo, items = S.active.items; undo = null;
+    if (u.removedItem) { u.removedItem.sets = [u.set]; items.splice(u.i, 0, u.removedItem); if (u.ssFix && items[u.i - 1]) items[u.i - 1].ss = true; }
+    else if (items[u.i]) items[u.i].sets.splice(u.j, 0, u.set);
+    save(); render(); document.querySelectorAll('.toast').forEach(t => t.remove());
+  },
   exMenu: d => {
     const i = +d.i, it = S.active.items[i], e = ex(it.exId), last = i === S.active.items.length - 1;
     openSheet(sheetHead(esc(exName(e))) + `
@@ -771,7 +778,67 @@ const A = {
 };
 
 /* ---------- Évènements ---------- */
+/* ---------- Glisser vers la gauche pour supprimer une série ----------
+   Court : révèle le bouton « Supprimer ». Long (> moitié de la ligne) : supprime directement. Vertical : défilement normal. */
+let sw = null, swOpen = null, swEndedAt = 0, undo = null;
+const SW_BTN = 104;
+function swClose(except) {
+  if (swOpen && swOpen !== except) { swOpen.querySelector('.set').style.transform = ''; swOpen.classList.remove('open', 'active', 'arm'); swOpen = null; }
+}
+document.addEventListener('pointerdown', e => {
+  if (L) return;
+  const wrap = e.target.closest('.swipe');
+  if (!wrap) { if (swOpen) swClose(); return; }
+  if (e.target.closest('.swipe-del')) return;
+  swClose(wrap);
+  sw = { wrap, row: wrap.querySelector('.set'), x0: e.clientX, y0: e.clientY, base: wrap.classList.contains('open') ? -SW_BTN : 0, x: 0, state: 'pending', id: e.pointerId };
+});
+document.addEventListener('pointermove', e => {
+  if (!sw || e.pointerId !== sw.id) return;
+  const dx = e.clientX - sw.x0, dy = e.clientY - sw.y0;
+  if (sw.state === 'pending') {
+    if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { sw = null; return; } // geste vertical : on laisse défiler
+    if (Math.abs(dx) < 10) return;
+    sw.state = 'drag'; sw.row.classList.add('dragging'); sw.wrap.classList.add('active');
+    try { sw.wrap.setPointerCapture(e.pointerId); } catch (_) {}
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  }
+  sw.x = Math.min(0, sw.base + dx);
+  sw.row.style.transform = `translateX(${sw.x}px)`;
+  sw.wrap.classList.toggle('arm', sw.x < -sw.wrap.offsetWidth * 0.5);
+});
+function swEnd(e) {
+  if (!sw || (e && e.pointerId !== sw.id)) return;
+  const s = sw; sw = null; if (s.state !== 'drag') return;
+  swEndedAt = Date.now(); s.row.classList.remove('dragging');
+  if (s.x < -s.wrap.offsetWidth * 0.5) return swDelete(s.wrap);
+  if (s.x < -SW_BTN / 2) { s.row.style.transform = `translateX(${-SW_BTN}px)`; s.wrap.classList.add('open'); s.wrap.classList.remove('arm'); swOpen = s.wrap; }
+  else { s.row.style.transform = ''; s.wrap.classList.remove('open', 'active', 'arm'); }
+}
+document.addEventListener('pointerup', swEnd);
+document.addEventListener('pointercancel', swEnd);
+function swDelete(wrap) {
+  if (!wrap || wrap.classList.contains('gone')) return;
+  const i = +wrap.dataset.i, j = +wrap.dataset.j;
+  wrap.classList.add('active', 'arm'); wrap.style.height = wrap.offsetHeight + 'px';
+  wrap.querySelector('.set').style.transform = 'translateX(-100%)';
+  requestAnimationFrame(() => { wrap.classList.add('gone'); wrap.style.height = '0px'; });
+  setTimeout(() => { swOpen = null; delSet(i, j); }, 230);
+}
+function delSet(i, j) {
+  const items = S.active && S.active.items, it = items && items[i]; if (!it || !it.sets[j]) return;
+  const set = it.sets.splice(j, 1)[0]; let removedItem = null, ssFix = false;
+  if (!it.sets.length) { removedItem = it; if (i > 0 && items[i - 1].ss && !it.ss) { items[i - 1].ss = false; ssFix = true; } items.splice(i, 1); }
+  undo = { i, j, set, removedItem, ssFix };
+  save(); closeSheet(); render();
+  document.querySelectorAll('.toast').forEach(t => t.remove());
+  const t = document.createElement('div'); t.className = 'toast undo';
+  t.innerHTML = `<span>${T('Série supprimée', 'Set deleted')}</span><button data-act="undoDel">${T('Annuler', 'Undo')}</button>`;
+  document.body.appendChild(t); setTimeout(() => { t.remove(); }, 4500);
+}
+
 document.addEventListener('click', e => {
+  if (Date.now() - swEndedAt < 350 && e.target.closest('.swipe') && !e.target.closest('.swipe-del')) { e.preventDefault(); return; } // pas de clic parasite après un glissement
   const t = e.target.closest('[data-tab],[data-act]'); if (!t) return;
   if (L && !t.closest('#lock')) return; // verrouillé : rien d'autre ne répond
   if (t.dataset.tab) { tab = t.dataset.tab; cmpSel = null; closeSheet(); render(); scrollTo(0, 0); return; }

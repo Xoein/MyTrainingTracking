@@ -7,15 +7,17 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const KEY = 'mtt-v1';
 const IMG = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
-const VERSION = 'v3.9';
+const VERSION = 'v4.0';
 
 /* ---------- Langue ---------- */
 let lang = 'fr';
 const T = (fr, en) => lang === 'fr' ? fr : en;
 const loc = () => lang === 'fr' ? 'fr-FR' : 'en-US';
-const CATN = { chest: ['Pectoraux', 'Chest'], back: ['Dos', 'Back'], legs: ['Jambes', 'Legs'], shoulders: ['Épaules', 'Shoulders'], biceps: ['Biceps', 'Biceps'], triceps: ['Triceps', 'Triceps'], abs: ['Abdos', 'Abs'], cardio: ['Cardio', 'Cardio'], other: ['Autre', 'Other'] };
+const CATN = { chest: ['Pectoraux', 'Chest'], back: ['Dos', 'Back'], legs: ['Jambes', 'Legs'], glutes: ['Fessiers', 'Glutes'], shoulders: ['Épaules', 'Shoulders'], biceps: ['Biceps', 'Biceps'], triceps: ['Triceps', 'Triceps'], abs: ['Abdos', 'Abs'], cardio: ['Cardio', 'Cardio'], other: ['Autre', 'Other'] };
 const CATS = Object.keys(CATN);
-const MUSCLES = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'legs', 'abs'];
+const MUSCLES = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'legs', 'glutes', 'abs'];
+// Profil (Réglages) : 'm' homme, 'f' femme
+const isF = () => S.settings.sex === 'f';
 const catName = c => (CATN[c] || CATN.other)[lang === 'fr' ? 0 : 1];
 const CAT_FROM_FR = Object.fromEntries(Object.entries(CATN).map(([k, v]) => [v[0], k]));
 
@@ -44,8 +46,16 @@ const PMB_TPL = [
   ['pmbST', 'PMB – Épaules & triceps', 'PMB – Shoulders & Triceps', [[126, 4, 5], [81, 2, 12], [83, 2, 12], [28, 2, 40], [38, 2, 5], [127, 2, 12], [36, 2, 12], [35, 1, 40]]],
   ['pmbBCA', 'PMB – Dos, mollets & abdos', 'PMB – Back, Calves & Abs', [[8, 2, 5], [10, 2, 12], [12, 2, 12], [13, 2, 40], [73, 2, 15], [74, 2, 40], [39, 3, 15]]]
 ];
+/* Profil femme : bas du corps / fessiers ×2, haut du corps, corps complet (ajouté quand on choisit « Femme » dans les réglages) */
+const FEM_TPL = [
+  ['femGL', 'Femme – Fessiers & ischios', 'Women – Glutes & Hamstrings', [[24, 4, 10], [21, 3, 10], [20, 3, 10], [75, 3, 15], [78, 3, 12], [71, 3, 12]]],
+  ['femUP', 'Femme – Haut du corps', 'Women – Upper Body', [[12, 3, 10], [27, 3, 10], [11, 3, 10], [1, 3, 10], [28, 3, 15], [30, 3, 15]]],
+  ['femQG', 'Femme – Quadriceps & fessiers', 'Women – Quads & Glutes', [[68, 4, 10], [18, 3, 12], [122, 3, 10], [77, 3, 12], [70, 3, 10], [25, 3, 15]]],
+  ['femFB', 'Femme – Corps complet', 'Women – Full Body', [[24, 3, 10], [68, 3, 10], [12, 3, 10], [27, 3, 10], [120, 3, 12], [40, 3, 30]]]
+];
 const TPL_PACKS = [['seedTpl', DEF_TPL], ['seedPhul', PHUL_TPL], ['seedPmb', PMB_TPL]];
-const ALL_TPL = TPL_PACKS.flatMap(p => p[1]);
+const FEM_PACK = ['seedFem', FEM_TPL];
+const ALL_TPL = [...TPL_PACKS, FEM_PACK].flatMap(p => p[1]);
 const seedTpls = (d, list) => { for (const [k, fr, en, items] of list) { const id = uid() + k; d.templates.push({ id, name: lang === 'fr' ? fr : en, items: items.map(([i, s, r]) => ({ exId: 'd' + i, sets: s, reps: r || defaultReps('d' + i) })) }); d.defTpl[k] = id; } };
 const PROGS = [
   ['PPL ×2 (6 jours / semaine)', 'PPL ×2 (6 days / week)', ['push', 'pull', 'legs', 'push', 'pull', 'legs', null]],
@@ -53,9 +63,12 @@ const PROGS = [
   ['Haut / Bas (4 jours / semaine)', 'Upper / Lower (4 days / week)', ['upper', 'lower', null, 'upper', 'lower', null, null]],
   ['Corps complet ×3', 'Full Body ×3', ['full', null, 'full', null, 'full', null, null]],
   ['PHUL – force + hypertrophie (4 jours / semaine)', 'PHUL – Power + Hypertrophy (4 days / week)', ['phulUP', 'phulLP', null, 'phulUH', 'phulLH', null, null]],
-  ['Power Muscle Burn (4 jours / semaine)', 'Power Muscle Burn (4 days / week)', ['pmbCB', null, 'pmbQH', 'pmbST', null, 'pmbBCA', null]]
+  ['Power Muscle Burn (4 jours / semaine)', 'Power Muscle Burn (4 days / week)', ['pmbCB', null, 'pmbQH', 'pmbST', null, 'pmbBCA', null]],
+  ['Femme – fessiers & silhouette (4 jours / semaine)', 'Women – glutes & toning (4 days / week)', ['femGL', 'femUP', null, 'femQG', 'femFB', null, null], 'seedFem']
 ];
 const METRICS = [['weight', 'Poids du corps', 'Body weight', 'W'], ['bf', 'Masse grasse', 'Body fat', '%'], ['chest', 'Poitrine', 'Chest', 'cm'], ['waist', 'Tour de taille', 'Waist', 'cm'], ['hips', 'Hanches', 'Hips', 'cm'], ['arm', 'Bras', 'Arm', 'cm'], ['thigh', 'Cuisse', 'Thigh', 'cm'], ['calf', 'Mollet', 'Calf', 'cm']];
+// Profil femme : tour de taille, hanches et cuisse en premier
+const metricList = () => isF() ? ['weight', 'bf', 'waist', 'hips', 'thigh', 'chest', 'arm', 'calf'].map(k => METRICS.find(m => m[0] === k)) : METRICS;
 const KINDS = [['n', 'Normale', 'Normal'], ['w', 'Échauffement', 'Warm-up'], ['d', 'Drop set', 'Drop set'], ['f', 'Jusqu’à l’échec', 'To failure']];
 const RESTS = [0, 30, 45, 60, 90, 120, 150, 180, 240, 300];
 const PLATES = { kg: [25, 20, 15, 10, 5, 2.5, 1.25], lb: [45, 35, 25, 10, 5, 2.5] };
@@ -64,7 +77,7 @@ const PCOL = { 25: '#e5484d', 20: '#3e63dd', 15: '#e2b714', 10: '#30a46c', 5: '#
 /* ---------- État ---------- */
 function fresh() {
   return { v: 3, templates: [], workouts: [], active: null, custom: [], exSet: {}, body: {}, program: null, defTpl: {}, lastExport: 0,
-    settings: { unit: 'kg', rest: 90, lang: (navigator.language || '').startsWith('fr') ? 'fr' : 'en', pin: null, bar: 20, wake: true } };
+    settings: { unit: 'kg', rest: 90, lang: (navigator.language || '').startsWith('fr') ? 'fr' : 'en', pin: null, bar: 20, wake: true, sex: 'm' } };
 }
 function load() {
   let d = null;
@@ -78,6 +91,7 @@ function load() {
   }
   lang = d.settings.lang;
   for (const [flag, list] of TPL_PACKS) if (!d[flag]) { seedTpls(d, list); d[flag] = 1; } // chaque pack est ajouté une seule fois, aussi chez les utilisateurs existants
+  if (d.settings.sex === 'f' && !d.seedFem) { seedTpls(d, FEM_TPL); d.seedFem = 1; } // ex. après import d'une sauvegarde au profil femme
   for (const [k, fr, en] of ALL_TPL) if (!d.defTpl[k]) { const t = d.templates.find(t => t.name === fr || t.name === en); if (t) d.defTpl[k] = t.id; }
   d.templates.forEach(t => t.items.forEach(i => { if (!i.reps) i.reps = defaultReps(i.exId); }));
   return d;
@@ -101,7 +115,9 @@ const e1rm = (w, r) => (r > 0 && w > 0) ? (r === 1 ? w : w * (1 + r / 30)) : 0;
 const metric = (e, s) => e.type === 'dt' ? num(s.a) : e1rm(num(s.a), num(s.b));
 const work = sets => sets.filter(s => s.kind !== 'w');
 const blankSet = (kind = 'n') => ({ a: '', b: '', done: false, kind, rpe: '' });
-const defInc = () => S.settings.unit === 'kg' ? 2.5 : 5;
+// Incrément de progression par défaut : profil femme = petits sauts (1,25 kg / 2,5 lb) pour le haut du corps
+const UPPER = new Set(['chest', 'back', 'shoulders', 'biceps', 'triceps']);
+const defInc = exId => { const kg = S.settings.unit === 'kg', small = isF() && exId && UPPER.has(ex(exId).cat); return kg ? (small ? 1.25 : 2.5) : (small ? 2.5 : 5); };
 const roundW = w => { const st = S.settings.unit === 'kg' ? 2.5 : 5; return Math.max(0, Math.round(w / st) * st); };
 const fmtDate = t => new Date(t).toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const shortDate = t => new Date(t).toLocaleDateString(loc(), { day: 'numeric', month: 'short', year: '2-digit' });
@@ -118,7 +134,7 @@ function suggestion(it) {
   const e = ex(it.exId); if (e.type !== 'wr' || !it.target) return null;
   const pw = (prevWork(it.exId) || []).filter(s => s.kind !== 'd'); if (!pw.length) return null; // les drop sets (volontairement plus légers) ne comptent pas
   const w = Math.max(...pw.map(s => num(s.a)));
-  if (w > 0 && pw.every(s => num(s.b) >= it.target)) return { a: fmtIn(Math.round((w + (exOpt(it.exId).inc || defInc())) * 100) / 100), b: String(it.target), up: true };
+  if (w > 0 && pw.every(s => num(s.b) >= it.target)) return { a: fmtIn(Math.round((w + (exOpt(it.exId).inc || defInc(it.exId))) * 100) / 100), b: String(it.target), up: true };
   return null;
 }
 function ph(it, j) {
@@ -345,12 +361,26 @@ function muscleCounts(days = 7) {
 function muscleMap(cnt) {
   const N = 'var(--card2)', c = k => { const n = cnt[k] || 0; return n ? `rgba(79,140,255,${(0.3 + 0.7 * Math.min(1, n / 12)).toFixed(2)})` : N; };
   const r = (x, y, w, h, f, rx = 7) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${f}"/>`;
+  const lbl = (o, front) => `<text x="${75 + o}" y="262" text-anchor="middle" class="tx">${front ? T('Face', 'Front') : T('Dos', 'Back')}</text>`;
+  if (isF()) { // silhouette féminine : épaules plus étroites, taille marquée, hanches plus larges, cheveux
+    const H = '#3a4152', L = 'legs';
+    const fbody = (o, front) => `${front ? `<ellipse cx="${75 + o}" cy="19" rx="15" ry="15" fill="${H}"/>${r(59 + o, 18, 7, 26, H, 3)}${r(84 + o, 18, 7, 26, H, 3)}<circle cx="${75 + o}" cy="21" r="11.5" fill="${N}"/>`
+      : `<ellipse cx="${75 + o}" cy="19" rx="14" ry="14" fill="${H}"/>${r(70 + o, 26, 10, 22, H, 5)}`}${r(70 + o, 34, 10, 9, N, 3)}
+    <circle cx="${50 + o}" cy="57" r="11" fill="${c('shoulders')}"/><circle cx="${100 + o}" cy="57" r="11" fill="${c('shoulders')}"/>
+    ${front ? r(56 + o, 47, 18, 28, c('chest'), 9) + r(76 + o, 47, 18, 28, c('chest'), 9) + r(61 + o, 79, 28, 46, c('abs'), 8) : r(57 + o, 47, 36, 78, c('back'), 10)}
+    ${r(38 + o, 70, 12, 34, c(front ? 'biceps' : 'triceps'), 6)}${r(100 + o, 70, 12, 34, c(front ? 'biceps' : 'triceps'), 6)}
+    ${r(36 + o, 107, 11, 32, N, 6)}${r(103 + o, 107, 11, 32, N, 6)}
+    ${r(51 + o, 128, 48, 22, front ? N : c('glutes'), 11)}
+    ${r(52 + o, 152, 22, 54, c(L), 10)}${r(76 + o, 152, 22, 54, c(L), 10)}
+    ${r(56 + o, 210, 15, 38, front ? N : c(L))}${r(79 + o, 210, 15, 38, front ? N : c(L))}${lbl(o, front)}`;
+    return `<svg viewBox="0 0 300 268" class="mmap">${fbody(0, true)}${fbody(150, false)}</svg>`;
+  }
   const body = (o, front) => `<circle cx="${75 + o}" cy="20" r="13" fill="${N}"/>${r(68 + o, 33, 14, 10, N, 3)}
     <circle cx="${47 + o}" cy="56" r="12" fill="${c('shoulders')}"/><circle cx="${103 + o}" cy="56" r="12" fill="${c('shoulders')}"/>
     ${front ? r(53 + o, 46, 21, 30, c('chest')) + r(76 + o, 46, 21, 30, c('chest')) + r(58 + o, 80, 34, 50, c('abs'), 8) : r(53 + o, 46, 44, 84, c('back'), 10)}
     ${r(35 + o, 70, 13, 36, c(front ? 'biceps' : 'triceps'), 6)}${r(102 + o, 70, 13, 36, c(front ? 'biceps' : 'triceps'), 6)}
     ${r(33 + o, 109, 12, 34, N, 6)}${r(105 + o, 109, 12, 34, N, 6)}
-    ${r(55 + o, 133, 40, 14, front ? N : c('legs'), 6)}
+    ${r(55 + o, 133, 40, 14, front ? N : c('glutes'), 6)}
     ${r(54 + o, 150, 19, 56, c('legs'), 8)}${r(77 + o, 150, 19, 56, c('legs'), 8)}
     ${r(56 + o, 210, 15, 38, front ? N : c('legs'))}${r(79 + o, 210, 15, 38, front ? N : c('legs'))}
     <text x="${75 + o}" y="262" text-anchor="middle" class="tx">${front ? T('Face', 'Front') : T('Dos', 'Back')}</text>`;
@@ -395,8 +425,10 @@ function vHome() {
   const backup = S.workouts.length && (days === null || days >= 7)
     ? `<button class="card warn" data-act="export">💾 ${days === null ? T('Aucune sauvegarde pour l’instant.', 'No backup yet.') : T(`Dernière sauvegarde il y a ${days} jours.`, `Last backup ${days} days ago.`)} <b>${T('Exporter maintenant', 'Export now')}</b></button>` : '';
   const builtin = new Set(Object.values(S.defTpl)), mine = S.templates.filter(t => !builtin.has(t.id));
-  const packs = TPL_PACKS.map(([flag, list], n) => ({ k: flag, name: [T('Classiques — PPL, Haut/Bas, Corps complet', 'Classics — PPL, Upper/Lower, Full Body'), 'PHUL', 'Power Muscle Burn'][n],
+  const names = [T('Classiques — PPL, Haut/Bas, Corps complet', 'Classics — PPL, Upper/Lower, Full Body'), 'PHUL', 'Power Muscle Burn', T('Femme — fessiers & silhouette', 'Women — glutes & toning')];
+  let packs = [...TPL_PACKS, FEM_PACK].map(([flag, list], n) => ({ k: flag, name: names[n],
     tpls: list.map(([k]) => S.templates.find(t => t.id === S.defTpl[k])).filter(Boolean) })).filter(p => p.tpls.length);
+  if (isF()) packs = [...packs.filter(p => p.k === 'seedFem'), ...packs.filter(p => p.k !== 'seedFem')]; // profil femme : son pack en premier
   return `<header class="top"><h1>${T('Entraîner', 'Workout')}</h1></header>${backup}
   ${progCard()}
   <button class="btn primary block" data-act="startEmpty">${T('Commencer un entraînement vide', 'Start an empty workout')}</button>
@@ -478,7 +510,7 @@ function vStats() {
     : `<p class="muted small">${T('Tes records apparaîtront après tes premières séances.', 'Your records appear after your first workouts.')}</p>`}
   ${progList()}
   <div class="sec"><h2>📏 ${T('Mensurations', 'Measurements')}</h2></div>
-  <div class="card" style="padding:4px 14px">${METRICS.map(([k]) => { const m = metricInfo(k), arr = S.body[k] || [], last = arr[arr.length - 1], prev = arr[arr.length - 2], dlt = last && prev ? last.v - prev.v : 0;
+  <div class="card" style="padding:4px 14px">${metricList().map(([k]) => { const m = metricInfo(k), arr = S.body[k] || [], last = arr[arr.length - 1], prev = arr[arr.length - 2], dlt = last && prev ? last.v - prev.v : 0;
     return `<button class="li" data-act="bodyOpen" data-k="${k}"><span class="nm" style="margin-left:0">${m.name}</span><span class="small">${last ? `<b>${fmtN(last.v)} ${m.unit}</b>${dlt ? ` <span class="${dlt > 0 ? 'pos' : 'neg'}">${dlt > 0 ? '+' : ''}${fmtN(dlt)}</span>` : ''}` : '<span class="muted">—</span>'}</span></button>`; }).join('')}</div>
   <div class="sec"><h2>📸 ${T('Photos de progression', 'Progress photos')}</h2><span><button class="link" data-act="photoCmp">${T('Comparer', 'Compare')}</button> <button class="link" data-act="photoAdd">+ ${T('Photo', 'Photo')}</button></span></div>
   <div id="photos"></div>`;
@@ -504,6 +536,10 @@ function vSettings() {
   return `<header class="top"><h1>${T('Réglages', 'Settings')}</h1></header><!--banner-->
   <div class="card">
     <label class="fl">${T('Langue', 'Language')}<select data-f="lang"><option value="fr" ${lang === 'fr' ? 'selected' : ''}>Français</option><option value="en" ${lang === 'en' ? 'selected' : ''}>English</option></select></label>
+    <label class="fl">${T('Profil', 'Profile')}<select data-f="sex"><option value="m" ${!isF() ? 'selected' : ''}>${T('Homme', 'Man')}</option><option value="f" ${isF() ? 'selected' : ''}>${T('Femme', 'Woman')}</option></select></label>
+    <div class="muted small" style="margin-top:-4px">${isF()
+      ? T('Profil femme : silhouette féminine et fessiers dans « Muscles travaillés », barre de 15 kg, petits incréments (1,25 kg) pour le haut du corps, mensurations taille/hanches/cuisse en premier, et programme « Femme – fessiers & silhouette ».', 'Woman profile: female body map with glutes, 15 kg bar, small increments (1.25 kg) for upper body, waist/hips/thigh measurements first, and the “Women – glutes & toning” program.')
+      : T('Choisis « Femme » pour adapter l’app : silhouette, barre de 15 kg, incréments, mensurations et programme dédié.', 'Choose “Woman” to adapt the app: body map, 15 kg bar, increments, measurements and a dedicated program.')}</div>
     <label class="fl">${T('Unité de poids', 'Weight unit')}<select data-f="unit"><option value="kg" ${st.unit === 'kg' ? 'selected' : ''}>kg</option><option value="lb" ${st.unit === 'lb' ? 'selected' : ''}>lb</option></select></label>
     <label class="fl">${T('Minuteur de repos par défaut', 'Default rest timer')}<select data-f="rest">${RESTS.map(r => `<option value="${r}" ${st.rest === r ? 'selected' : ''}>${r ? fmtClock(r) : T('Désactivé', 'Off')}</option>`).join('')}</select></label>
     <label class="fl">${T('Garder l’écran allumé pendant la séance', 'Keep screen on during workouts')}<select data-f="wake"><option value="1" ${st.wake ? 'selected' : ''}>${yes}</option><option value="0" ${!st.wake ? 'selected' : ''}>${no}</option></select></label>
@@ -609,7 +645,7 @@ function exOptsSheet(i) {
   <label class="fl">📝 ${T('Note permanente (réglage machine, prise…)', 'Permanent note (machine setting, grip…)')}<input id="oNote" value="${esc(o.note || '')}" autocomplete="off"></label>
   <label class="fl">🎯 ${T('Objectif de répétitions (pour la surcharge progressive)', 'Target reps (for progressive overload)')}<input id="oReps" inputmode="numeric" value="${it.target || ''}" placeholder="—"></label>
   <label class="fl">⏱ ${T('Repos après chaque série', 'Rest after each set')}<select id="oRest"><option value="">${T('Par défaut', 'Default')} (${S.settings.rest ? fmtClock(S.settings.rest) : T('désactivé', 'off')})</option>${RESTS.filter(r => r).map(r => `<option value="${r}" ${o.rest === r ? 'selected' : ''}>${fmtClock(r)}</option>`).join('')}</select></label>
-  <label class="fl">↑ ${T('Incrément de progression', 'Progression increment')} (${S.settings.unit})<input id="oInc" inputmode="decimal" value="${o.inc || ''}" placeholder="${defInc()}"></label>
+  <label class="fl">↑ ${T('Incrément de progression', 'Progression increment')} (${S.settings.unit})<input id="oInc" inputmode="decimal" value="${o.inc || ''}" placeholder="${fmtIn(defInc(it.exId))}"></label>
   <div class="muted small">${T('Quand toutes tes séries de travail atteignent l’objectif de répétitions, la séance suivante propose automatiquement la charge + l’incrément.', 'When all your working sets hit the target reps, the next workout automatically suggests weight + increment.')}</div>`);
 }
 
@@ -637,7 +673,7 @@ function progSheet() {
   const p = S.program;
   openSheet(sheetHead(`📅 ${T('Programme', 'Program')}`) + `
   <div class="cat">${T('Programmes prêts', 'Ready-made programs')}</div>
-  ${PROGS.map((pr, i) => `<button class="li" data-act="progPreset" data-i="${i}"><span class="nm" style="margin-left:0">${T(pr[0], pr[1])}</span><span class="muted small">${T('cycle de', 'cycle of')} ${pr[2].length} ${T('jours', 'days')}</span></button>`).join('')}
+  ${PROGS.map((pr, i) => pr[3] && !S[pr[3]] ? '' : `<button class="li" data-act="progPreset" data-i="${i}"><span class="nm" style="margin-left:0">${T(pr[0], pr[1])}</span><span class="muted small">${T('cycle de', 'cycle of')} ${pr[2].length} ${T('jours', 'days')}</span></button>`).join('')}
   <div class="cat">${T('Mon cycle', 'My cycle')}${p ? ` — ${esc(p.name)}` : ''}</div>
   ${p && p.days.length ? p.days.map((d, i) => `<div class="tpl-it"><span class="muted" style="flex:none;width:20px">${i + 1}</span><span>${d ? esc(tplName(d)) : '😴 ' + T('Repos', 'Rest')}${p.idx === i ? ` <b class="accent">← ${T('prochain', 'next')}</b>` : ''}</span>
     <button class="icon" data-act="progSetNext" data-i="${i}" title="next">⤵</button><button class="icon danger" data-act="progDel" data-i="${i}">✕</button></div>`).join('')
@@ -945,7 +981,15 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target, f = t.dataset.f;
-  if (f === 'unit') { S.settings.unit = t.value; if (t.value === 'lb' && S.settings.bar === 20) S.settings.bar = 45; if (t.value === 'kg' && S.settings.bar === 45) S.settings.bar = 20; save(); }
+  if (f === 'unit') { const s = S.settings; s.unit = t.value; const m = { 20: 45, 15: 35 }, r = { 45: 20, 35: 15 }; if (t.value === 'lb' && m[s.bar]) s.bar = m[s.bar]; if (t.value === 'kg' && r[s.bar]) s.bar = r[s.bar]; save(); }
+  if (f === 'sex') {
+    const st = S.settings, toF = t.value === 'f'; st.sex = toF ? 'f' : 'm';
+    // barre standard : femme 15 kg / 35 lb, homme 20 kg / 45 lb (seulement si l'utilisateur ne l'a pas personnalisée)
+    const std = { kg: [20, 15], lb: [45, 35] }[st.unit] || [20, 15];
+    if (st.bar === std[toF ? 0 : 1]) st.bar = std[toF ? 1 : 0];
+    if (toF && !S.seedFem) { seedTpls(S, FEM_TPL); S.seedFem = 1; openPacks.seedFem = 1; toast(T('Programme « Femme » ajouté dans Entraîner', '“Women” program added in Workout')); }
+    save(); render();
+  }
   if (f === 'rest') { S.settings.rest = +t.value; save(); }
   if (f === 'wake') { S.settings.wake = t.value === '1'; save(); updateWake(); }
   if (f === 'lang') { S.settings.lang = lang = t.value; save(); render(); }
